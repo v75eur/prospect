@@ -13,7 +13,7 @@ header,#liste{padding:8px}
 header{display:flex;gap:6px;flex-wrap:wrap}
 select,button,input{font:inherit;padding:8px;background:var(--fond);color:var(--texte);border:1px solid var(--trait);border-radius:6px}
 #etat{width:100%}
-#carte{height:65vh}
+#carte{height:80vh}
 article{border-bottom:1px solid var(--trait);padding:8px 0;overflow-wrap:anywhere}
 a{color:var(--accent)}
 .leaflet-popup-content{max-height:240px;overflow:auto;overflow-wrap:anywhere}
@@ -22,7 +22,7 @@ a{color:var(--accent)}
 <body>
 <header>
 <input id="lieu" placeholder="Aller à (pays, ville)">
-<select id="rayon"><option value="300">300 m</option><option value="1000" selected>1 km</option><option value="3000">3 km</option><option value="5000">5 km</option></select>
+<label style="width:100%">Rayon : <b id="km">1 km</b><input id="rayon" type="range" min="100" max="20000" step="100" value="1000" style="width:100%"></label>
 <select id="type"><option value="shop|amenity|office|craft|tourism|leisure|healthcare">Tout</option><option value="shop">Boutiques</option><option value="office">Bureaux et agences</option><option value="craft">Artisans</option><option value="amenity">Services, écoles, restos</option><option value="tourism">Hôtels et tourisme</option></select>
 <button id="csv" disabled>CSV</button>
 <div id="etat" role="status">Touche la carte pour chercher.</div>
@@ -32,10 +32,14 @@ a{color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const carte=L.map('carte').setView([9,2],3);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© contributeurs OpenStreetMap'}).addTo(carte);
+const carte=L.map('carte',{preferCanvas:true,zoomSnap:0.25,maxZoom:21}).setView([9,2],3);
+const plan=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19,attribution:'© contributeurs OpenStreetMap'}).addTo(carte);
+const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18,attribution:'Imagerie © Esri'});
+L.control.layers({'Plan':plan,'Satellite':satellite}).addTo(carte);
+L.control.scale({imperial:false}).addTo(carte);
 const points=L.layerGroup().addTo(carte);
 let lignes=[],zone,occupe=false;
+$('rayon').oninput=()=>{const r=+$('rayon').value;$('km').textContent=r/1000+' km';if(zone)zone.setRadius(r)};
 function el(tag,texte){const e=document.createElement(tag);if(texte)e.textContent=texte;return e}
 function lien(texte,url){const a=el('a',texte);a.href=url;a.target='_blank';a.rel='noopener';return a}
 async function json(url,options){const r=await fetch(url,options);if(!r.ok)throw new Error('serveur occupé ('+r.status+')');return r.json()}
