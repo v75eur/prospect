@@ -129,5 +129,21 @@ fiche=function(l){
   return f;
 };
 </script>
+<script>
+for(const [nom,v] of [['Entreprises','office|craft|industrial'],['Centres, santé, loisirs','healthcare|leisure|club'],['Centres de formation et écoles','amenity|training']])$('type').append(new Option(nom,v));
+const filtre=el('input');filtre.id='filtre';filtre.placeholder='Filtrer les résultats (centre, school, company…)';
+$('etat').before(filtre);
+let tous=[],vue;
+filtre.onchange=()=>{
+  if(lignes!==vue)tous=lignes;
+  const mot=filtre.value.trim().toLowerCase();
+  vue=lignes=tous.filter(l=>(l.nom+' '+Object.values(l.tags).join(' ')).toLowerCase().includes(mot));
+  points.clearLayers();$('liste').textContent='';
+  for(const l of lignes)L.circleMarker([l.lat,l.lon],{radius:7}).bindPopup(()=>fiche(l)).addTo(points);
+  for(const l of lignes.slice(0,100))$('liste').append(fiche(l));
+  $('csv').disabled=!lignes.length;
+  $('etat').textContent=lignes.length+' résultat(s) filtré(s)';
+};
+</script>
 </body>
 </html>
