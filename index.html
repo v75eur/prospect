@@ -94,5 +94,31 @@ $('csv').onclick=()=>{
   a.download='prospects.csv';a.click();
 };
 </script>
+<script>
+(async()=>{
+  const base='https://raw.githubusercontent.com/v75eur/prospect/main/data/';
+  const s=el('select');
+  document.querySelector('header').prepend(s);
+  async function liste(){
+    s.length=0;s.append(new Option('Villes Overture importées',''));
+    try{for(const [k,v] of Object.entries(await json(base+'index.json?t='+Date.now())))s.append(new Option(v,k))}catch(e){}
+  }
+  await liste();
+  s.onchange=async()=>{
+    if(!s.value)return;
+    $('etat').textContent='Chargement…';
+    try{
+      lignes=await json(base+s.value+'.json?t='+Date.now());
+      if(zone)zone.remove();
+      points.clearLayers();$('liste').textContent='';
+      for(const l of lignes)L.circleMarker([l.lat,l.lon],{radius:6,color:'#c2410c'}).bindPopup(()=>fiche(l)).addTo(points);
+      for(const l of lignes.slice(0,100))$('liste').append(fiche(l));
+      if(lignes.length)carte.fitBounds(lignes.map(l=>[l.lat,l.lon]));
+      $('csv').disabled=!lignes.length;
+      $('etat').textContent=lignes.length+' lieux Overture Maps';
+    }catch(e){$('etat').textContent='Échec : '+e.message}
+  };
+})();
+</script>
 </body>
 </html>
