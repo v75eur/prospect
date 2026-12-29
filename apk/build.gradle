@@ -1,6 +1,0 @@
-plugins { id 'com.android.application' version '8.7.3' }
-android {
-  namespace 'app.prospect'
-  compileSdk 35
-  defaultConfig { applicationId 'app.prospect'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
-}
