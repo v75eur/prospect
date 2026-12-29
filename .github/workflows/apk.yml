@@ -1,0 +1,22 @@
+name: APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - run: gradle -p apk assembleDebug
+      - run: |
+          cp apk/build/outputs/apk/debug/*.apk prospects.apk
+          gh release create apk-${{ github.run_number }} prospects.apk --title "APK ${{ github.run_number }}" --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
