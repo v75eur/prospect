@@ -145,5 +145,16 @@ filtre.onchange=()=>{
   $('etat').textContent=lignes.length+' résultat(s) filtré(s)';
 };
 </script>
+<script>
+const effacer=el('button','Effacer le point');effacer.id='effacer';
+$('etat').before(effacer);
+effacer.onclick=()=>{
+  if(occupe){$('etat').textContent='Attends la fin de la recherche.';return}
+  if(zone)zone.remove();
+  carte.closePopup();points.clearLayers();$('liste').textContent='';
+  lignes=[];$('csv').disabled=true;
+  $('etat').textContent='Touche la carte pour chercher.';
+};
+</script>
 </body>
 </html>
