@@ -6,76 +6,82 @@
 <title>Prospects sur la carte</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{color-scheme:light dark;--fond:#fff;--texte:#14302b;--accent:#0b6e5f;--trait:#b7cbc6}
-@media(prefers-color-scheme:dark){:root{--fond:#10201d;--texte:#e4f1ee;--accent:#43b8a3;--trait:#34514b}}
+:root{color-scheme:light dark;--fond:#fff;--texte:#14302b;--trait:#8fb0a8;--accent:#0b6e5f}
+@media(prefers-color-scheme:dark){:root{--fond:#10201d;--texte:#e4f1ee;--accent:#43b8a3}}
 body{margin:0;font-family:system-ui,sans-serif;background:var(--fond);color:var(--texte)}
-header,#liste{padding:12px}
-h1{font-size:1.2rem;margin:0 0 8px}
-input,button{font:inherit;box-sizing:border-box;width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--trait);border-radius:6px;background:var(--fond);color:var(--texte)}
-button{background:var(--accent);color:var(--fond);border:0}
-#carte{height:55vh}
+header,#liste{padding:8px}
+header{display:flex;gap:6px;flex-wrap:wrap}
+select,button,input{font:inherit;padding:8px;background:var(--fond);color:var(--texte);border:1px solid var(--trait);border-radius:6px}
+#etat{width:100%}
+#carte{height:65vh}
 article{border-bottom:1px solid var(--trait);padding:8px 0;overflow-wrap:anywhere}
 a{color:var(--accent)}
+.leaflet-popup-content{max-height:240px;overflow:auto;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <header>
-<h1>Prospects sur la carte</h1>
-<input id="ville" placeholder="Ville, pays (ex. Cotonou, Bénin)">
-<input id="type" list="types" placeholder="Type (ex. boulangerie)">
-<datalist id="types"></datalist>
-<button id="go">Chercher</button>
-<button id="csv" disabled>Exporter en CSV</button>
-<div id="etat" role="status"></div>
+<input id="lieu" placeholder="Aller à (pays, ville)">
+<select id="rayon"><option value="300">300 m</option><option value="1000" selected>1 km</option><option value="3000">3 km</option><option value="5000">5 km</option></select>
+<select id="type"><option value="shop|amenity|office|craft|tourism|leisure|healthcare">Tout</option><option value="shop">Boutiques</option><option value="office">Bureaux et agences</option><option value="craft">Artisans</option><option value="amenity">Services, écoles, restos</option><option value="tourism">Hôtels et tourisme</option></select>
+<button id="csv" disabled>CSV</button>
+<div id="etat" role="status">Touche la carte pour chercher.</div>
 </header>
 <div id="carte"></div>
 <div id="liste"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const TYPES={boulangerie:'shop=bakery',restaurant:'amenity=restaurant',école:'amenity=school',pharmacie:'amenity=pharmacy',coiffeur:'shop=hairdresser',supermarché:'shop=supermarket',hôtel:'tourism=hotel',agence:'office',artisan:'craft','toutes les boutiques':'shop'};
 const $=id=>document.getElementById(id);
-for(const t in TYPES)$('types').append(new Option(t));
-const carte=L.map('carte').setView([9,2],4);
+const carte=L.map('carte').setView([9,2],3);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© contributeurs OpenStreetMap'}).addTo(carte);
-const points=L.featureGroup().addTo(carte);
-let lignes=[];
-function el(tag,texte){const e=document.createElement(tag);e.textContent=texte;return e}
-async function json(url,options){const r=await fetch(url,options);if(!r.ok)throw new Error('serveur occupé ou indisponible ('+r.status+')');return r.json()}
-$('go').onclick=async()=>{
-  const ville=$('ville').value.trim(), saisi=$('type').value.trim().toLowerCase();
-  const tag=TYPES[saisi]||(/^[a-z_]+(=[a-z_]+)?$/.test(saisi)?saisi:null);
-  if(!ville||!tag){$('etat').textContent='Indique une ville et un type de la liste (ou un tag comme shop=shoes).';return}
-  $('go').disabled=true;$('csv').disabled=true;$('etat').textContent='Recherche en cours…';
-  points.clearLayers();$('liste').textContent='';lignes=[];
+const points=L.layerGroup().addTo(carte);
+let lignes=[],zone,occupe=false;
+function el(tag,texte){const e=document.createElement(tag);if(texte)e.textContent=texte;return e}
+function lien(texte,url){const a=el('a',texte);a.href=url;a.target='_blank';a.rel='noopener';return a}
+async function json(url,options){const r=await fetch(url,options);if(!r.ok)throw new Error('serveur occupé ('+r.status+')');return r.json()}
+$('lieu').onchange=async()=>{
   try{
-    const v=await json('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(ville));
-    if(!v.length)throw new Error('ville introuvable');
-    const [s,n,o,e]=v[0].boundingbox;
-    const [k,val]=tag.split('=');
-    const q=`[out:json][timeout:60];nwr["${k}"${val?`="${val}"`:''}](${s},${o},${n},${e});out center 500;`;
+    const v=await json('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent($('lieu').value));
+    if(!v.length){$('etat').textContent='Lieu introuvable.';return}
+    carte.setView([v[0].lat,v[0].lon],14);
+  }catch(e){$('etat').textContent=e.message}
+};
+carte.on('click',async ev=>{
+  if(occupe)return;
+  occupe=true;
+  const p=ev.latlng.wrap(), r=+$('rayon').value;
+  if(zone)zone.remove();
+  zone=L.circle(ev.latlng,{radius:r}).addTo(carte);
+  points.clearLayers();$('liste').textContent='';lignes=[];$('csv').disabled=true;
+  $('etat').textContent='Recherche en cours…';
+  try{
+    const q=`[out:json][timeout:60];nwr(around:${r},${p.lat},${p.lng})[~"^(${$('type').value})$"~"."]["name"];out center 1000;`;
     const d=await json('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q})});
-    if(d.remark)throw new Error('zone trop grande, essaie une ville plus petite');
+    if(d.remark)throw new Error('zone trop chargée, réduis le rayon');
     for(const x of d.elements){
-      const t=x.tags||{}, lat=x.lat??x.center.lat, lon=x.lon??x.center.lon;
-      const l={nom:t.name||'Sans nom',tel:t.phone||t['contact:phone']||'',email:t.email||t['contact:email']||'',site:t.website||t['contact:website']||'',lat,lon};
-      lignes.push(l);
-      const fiche=document.createElement('article');
-      fiche.append(el('strong',l.nom));
-      for(const info of [l.tel,l.email,l.site])if(info)fiche.append(el('div',info));
-      L.marker([lat,lon]).bindPopup(fiche.cloneNode(true)).addTo(points);
+      const t=x.tags, lat=x.lat??x.center.lat, lon=x.lon??x.center.lon;
+      lignes.push({nom:t.name,type:t.shop||t.amenity||t.office||t.craft||t.tourism||t.leisure||t.healthcare||'',tel:t.phone||t['contact:phone']||'',email:t.email||t['contact:email']||'',site:t.website||t['contact:website']||'',lat,lon,infos:Object.entries(t).map(([k,v])=>k+': '+v).join(' | ')});
+      const fiche=el('article');
+      fiche.append(el('strong',t.name));
+      for(const [k,v] of Object.entries(t)){
+        const ligne=el('div',k+' : ');
+        ligne.append(/^https?:\/\//.test(v)?lien(v,v):v);
+        fiche.append(ligne);
+      }
+      fiche.append(lien('Ouvrir dans Google Maps',`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`));
+      L.circleMarker([lat,lon],{radius:7}).bindPopup(fiche.cloneNode(true)).addTo(points);
       $('liste').append(fiche);
     }
-    if(lignes.length)carte.fitBounds(points.getBounds());
-    $('etat').textContent=lignes.length+' résultat(s)'+(lignes.length===500?' (limite atteinte)':'');
+    $('etat').textContent=lignes.length+' résultat(s)'+(lignes.length===1000?' (limite atteinte, réduis le rayon)':'');
     $('csv').disabled=!lignes.length;
-  }catch(err){$('etat').textContent='Échec : '+err.message+'. Réessaie dans une minute.'}
-  $('go').disabled=false;
-};
+  }catch(e){$('etat').textContent='Échec : '+e.message+'. Réessaie dans une minute.'}
+  occupe=false;
+});
 $('csv').onclick=()=>{
   const cell=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const cols=['nom','tel','email','site','lat','lon'];
+  const cols=['nom','type','tel','email','site','lat','lon','infos'];
   const txt=[cols.join(','),...lignes.map(l=>cols.map(c=>c==='lat'||c==='lon'?l[c]:cell(l[c])).join(','))].join('\n');
-  const a=document.createElement('a');
+  const a=el('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+txt],{type:'text/csv'}));
   a.download='prospects.csv';a.click();
 };
