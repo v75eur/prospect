@@ -26,6 +26,33 @@ for f in json.load(open("brut.geojson"))["features"]:
     lignes.append({"nom": nom, "tel": un(p.get("phones")), "wa": "", "email": un(p.get("emails")),
                    "site": un(p.get("websites")) or un(p.get("socials")),
                    "lat": y, "lon": x, "tags": {k: v for k, v in tags.items() if v}})
+from concurrent.futures import ThreadPoolExecutor
+def page(u):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 v75eur-prospect"}), timeout=8) as r:
+            return r.read(500000).decode("utf-8", "ignore")
+    except Exception:
+        return ""
+
+def completer(l):
+    u = l["site"] if l["site"].startswith("http") else "https://" + l["site"]
+    if re.search(r"facebook|instagram|linkedin|twitter|tiktok", u):
+        return
+    for adresse in (u, urllib.parse.urljoin(u, "/contact")):
+        texte = page(adresse)
+        mails = [m for m in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", texte) if not re.search(r"\.(png|jpe?g|gif|webp|svg|js|css)$|sentry|wixpress|example|domain", m, re.I)]
+        tel = re.search(r"""href=["']tel:([+\d ().-]{8,})""", texte)
+        wa = re.search(r"(?:wa\.me/|whatsapp\.com/send/?\?phone=)\+?(\d{8,15})", texte)
+        trouve = {"email": mails[0] if mails else "", "tel": tel.group(1) if tel else "", "wa": "https://wa.me/" + wa.group(1) if wa else ""}
+        for k, v in trouve.items():
+            if v and not l[k]:
+                l[k] = v
+                l["tags"][k + "_trouve_sur"] = adresse
+        if l["email"]:
+            break
+
+with ThreadPoolExecutor(20) as ex:
+    list(ex.map(completer, [l for l in lignes if l["site"] and not l["email"]][:1000]))
 lignes.sort(key=lambda l: not (l["tel"] or l["email"]))
 lignes = lignes[:20000]
 slug = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", ville).encode("ascii", "ignore").decode().lower()).strip("-") or "ville"
