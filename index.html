@@ -120,5 +120,14 @@ $('csv').onclick=()=>{
   };
 })();
 </script>
+<script>
+const ficheBase=fiche;
+fiche=function(l){
+  const f=ficheBase(l);
+  const q=encodeURIComponent(l.nom+' '+(l.tags['addr:city']||l.tags.adresse||$('lieu').value));
+  f.children[1].after(lien('Chercher sur Google','https://www.google.com/search?q='+q+'+contact+email+whatsapp'),lien('Chercher sur Facebook','https://www.facebook.com/search/pages/?q='+q));
+  return f;
+};
+</script>
 </body>
 </html>
