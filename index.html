@@ -157,5 +157,56 @@ effacer.onclick=()=>{
   $('etat').textContent='Touche la carte pour chercher.';
 };
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script>
+const fichePlus=fiche;
+fiche=function(l){
+  const f=fichePlus(l);
+  const ville=l.tags['addr:city']||l.tags.adresse||$('lieu').value;
+  const url='https://www.google.com/search?q='+encodeURIComponent('"'+l.nom+'" '+ville);
+  let google=false;
+  for(const a of f.querySelectorAll('a')){
+    if(a.textContent==='Itinéraire')a.href='https://www.google.com/maps/dir/?api=1&destination='+l.lat+','+l.lon;
+    if(a.textContent==='Chercher sur Google'){a.href=url;google=true}
+  }
+  if(!google)f.append(lien('Chercher sur Google',url));
+  return f;
+};
+const position=el('button','Suivre ma position');$('etat').before(position);
+let suivi=null,moiPoint=null;
+function arreter(){navigator.geolocation.clearWatch(suivi);suivi=null;position.textContent='Suivre ma position'}
+position.onclick=()=>{
+  if(suivi!==null){arreter();return}
+  let premier=true;position.textContent='Arrêter le suivi';
+  suivi=navigator.geolocation.watchPosition(p=>{
+    const ici=[p.coords.latitude,p.coords.longitude];
+    if(!moiPoint)moiPoint=L.circleMarker(ici,{radius:9,color:'#fff',fillColor:'#1a73e8',fillOpacity:1}).addTo(carte);
+    moiPoint.setLatLng(ici);
+    if(premier){carte.setView(ici,16);premier=false}else carte.panTo(ici);
+  },()=>{arreter();$('etat').textContent='Position refusée ou indisponible.'},{enableHighAccuracy:true});
+};
+const pdf=el('button','Exporter en PDF');$('etat').before(pdf);
+pdf.onclick=()=>{
+  if(!lignes.length){$('etat').textContent='Fais d’abord une recherche.';return}
+  if(!window.jspdf){$('etat').textContent='Module PDF non chargé, recharge la page.';return}
+  const doc=new window.jspdf.jsPDF();
+  const net=s=>String(s).replace(/[^\x20-\x7E\xA0-\xFF]/g,' ');
+  let y=15;
+  function ecrire(texte,taille){
+    doc.setFontSize(taille);
+    for(const ligne of doc.splitTextToSize(net(texte),180)){
+      if(y>285){doc.addPage();y=15}
+      doc.text(ligne,15,y);y+=taille/2;
+    }
+  }
+  ecrire('ProspectWorld : '+Math.min(lignes.length,1000)+' résultats',16);
+  lignes.slice(0,1000).forEach((l,i)=>{
+    y+=3;ecrire((i+1)+'. '+l.nom,12);
+    for(const [k,v] of [['Téléphone',l.tel],['WhatsApp',l.wa],['Email',l.email],['Site',l.site],['Adresse',l.tags.adresse||l.tags['addr:street']]])if(v)ecrire(k+' : '+v,10);
+    ecrire('Position : '+l.lat+', '+l.lon,9);
+  });
+  doc.save('prospects.pdf');
+};
+</script>
 </body>
 </html>
