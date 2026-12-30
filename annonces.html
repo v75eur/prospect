@@ -179,4 +179,42 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
   preparer();
 })();
 </script>
+<script>
+(()=>{
+  const choix=$('source'), periode=$('periode');
+  const trouver=(balise,nom)=>[...document.querySelectorAll(balise)].find(x=>x.textContent===nom);
+  const titreWwr=trouver('h2','We Work Remotely'), wwr=titreWwr&&titreWwr.closest('section');
+  const sources=[['freelancer','Freelancer.com : projets payés','https://www.freelancer.com/'],['remoteok','Remote OK : emplois à distance','https://remoteok.com/'],['jobicy','Jobicy : emplois à distance','https://jobicy.com/']];
+  const boites={};
+  let apres=wwr;
+  for(const [cle,nom,site] of sources){
+    const boite=el('section',''), credit=el('a','Source : '+nom.split(' :')[0]), etat=el('div','Chargement…'), liste=el('div','');
+    credit.href=site;credit.target='_blank';
+    boite.append(el('h2',nom),credit,etat,liste);
+    if(cle==='freelancer'||!apres)(wwr||$('etat')).before(boite);else{apres.after(boite);apres=boite}
+    boites[cle]={boite,etat,liste};
+    choix.append(new Option(nom,cle));
+  }
+  const durer=()=>{for(const {etat,liste} of Object.values(boites)){let n=0;for(const x of liste.children){x.hidden=Date.now()-new Date(x.dataset.d)>periode.value*864e5;if(!x.hidden)n++}etat.textContent=n+' offre(s) sur la durée choisie'}};
+  periode.addEventListener('change',durer);
+  choix.addEventListener('change',()=>{
+    const v=choix.value, voir=c=>!v||v===c;
+    for(const [cle,b] of Object.entries(boites))b.boite.hidden=!voir(cle);
+    if(wwr)wwr.hidden=!voir('wwr');
+    for(const x of [trouver('h2','Hacker News'),$('etat'),$('liste')])if(x)x.hidden=!voir('hn');
+  });
+  json('https://raw.githubusercontent.com/v75eur/prospect/main/data/sources.json?t='+Date.now()).then(tout=>{
+    for(const [cle,{liste}] of Object.entries(boites)){
+      for(const o of [...(tout[cle]?.offres||[])].sort((a,b)=>new Date(b.date)-new Date(a.date))){
+        const art=el('article',''), d=el('details',''), lienOffre=el('a','Voir l’offre et postuler');
+        art.dataset.d=o.date;lienOffre.href=o.url;lienOffre.target='_blank';
+        d.append(el('summary','Lire la description'),el('p',o.texte));
+        art.append(el('strong',o.titre),el('div',new Date(o.date).toLocaleString('fr-FR')+(o.infos?' · '+o.infos:'')),d,lienOffre);
+        liste.append(art);
+      }
+    }
+    durer();
+  }).catch(()=>{for(const b of Object.values(boites))b.etat.textContent='Pas encore disponible, recharge dans quelques minutes.'});
+})();
+</script>
 </body></html>
