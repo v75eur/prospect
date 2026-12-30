@@ -326,7 +326,7 @@ fiche=function(l){
   $('etat').before(panneau);
   function preparer(){
     const c=contenu.value;
-    return lignes.filter(l=>c==='tout'||(c==='tel'?l.tel||l.wa:c==='email'?l.email:l.tel||l.wa||l.email)).map(l=>{
+    return lignes.filter(l=>!(masquer.checked&&statut(l))).filter(l=>c==='tout'||(c==='tel'?l.tel||l.wa:c==='email'?l.email:l.tel||l.wa||l.email)).map(l=>{
       const o={Nom:l.nom};
       if(c!=='email'){o['Téléphone']=l.tel;o.WhatsApp=l.wa}
       if(c!=='tel')o.Email=l.email;
@@ -417,6 +417,38 @@ json=async function(url,options){
   const e=document.getElementById('etat');
   new MutationObserver(()=>e.classList.toggle('attente',e.textContent.endsWith('…'))).observe(e,{childList:true});
 })();
+</script>
+<script id="suivi">
+const CLE='prospect_entreprises';
+let statuts={};
+try{statuts=JSON.parse(localStorage.getItem(CLE))||{}}catch(e){}
+function cles(l){
+  const c=[];
+  if(l.email)c.push('m:'+l.email.toLowerCase().trim());
+  if(l.tel)c.push('t:'+l.tel.replace(/[^\d+]/g,''));
+  c.push('n:'+l.nom.toLowerCase().trim()+'|'+Number(l.lat).toFixed(3)+'|'+Number(l.lon).toFixed(3));
+  return c;
+}
+const statut=l=>cles(l).map(k=>statuts[k]).find(Boolean)||'';
+const masquer=el('input');masquer.type='checkbox';masquer.style.cssText='width:auto;margin:0 6px 0 0';
+const etiquette=el('label');etiquette.style.cssText='display:block;width:100%;margin-bottom:6px';
+etiquette.append(masquer,'Masquer les entreprises déjà traitées');
+$('etat').before(etiquette);
+function cacher(){for(const a of $('liste').children)a.hidden=masquer.checked&&!!a.dataset.statut}
+masquer.onchange=cacher;
+const ficheSuivi=fiche;
+fiche=function(l){
+  const f=ficheSuivi(l), c=el('select');
+  for(const [v,n] of [['','À contacter'],['contactée','Contactée'],['réponse','Réponse reçue'],['refus','Refus, ne plus écrire']])c.append(new Option(n,v));
+  c.value=statut(l);f.dataset.statut=c.value;f.hidden=masquer.checked&&!!c.value;
+  c.onchange=()=>{
+    for(const k of cles(l)){if(c.value)statuts[k]=c.value;else delete statuts[k]}
+    try{localStorage.setItem(CLE,JSON.stringify(statuts))}catch(e){$('etat').textContent='Suivi non enregistré.'}
+    f.dataset.statut=c.value;cacher();
+  };
+  f.children[0].after(c);
+  return f;
+};
 </script>
 </body>
 </html>
