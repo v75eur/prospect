@@ -2,6 +2,19 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script id="verrou">
+document.documentElement.style.visibility='hidden';
+(async()=>{
+  const cle='96b37465f695fbfc56528d2823e84fc1e5c6c4a1572047f02d9a0c326b230a9b', ouvrir=()=>document.documentElement.style.visibility='';
+  try{if(localStorage.getItem('acces')===cle)return ouvrir()}catch(e){}
+  const mdp=prompt('Mot de passe')||'';
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(mdp),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new Uint8Array([131,213,81,85,156,214,92,242,180,159,136,14,225,21,149,198]),iterations:300000},base,256);
+  if([...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')!==cle){alert('Mot de passe incorrect');return location.reload()}
+  try{localStorage.setItem('acces',cle)}catch(e){}
+  ouvrir();
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ProspectWorld</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
