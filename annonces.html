@@ -68,4 +68,21 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
   }).catch(()=>etat.textContent='Offres pas encore disponibles, recharge dans quelques minutes.');
 })();
 </script>
+<script>
+(()=>{
+  const periode=$('periode');
+  for(const [v,n] of [[1/24,'Dernière heure'],[0.25,'6 dernières heures'],[1,'24 dernières heures'],[3,'3 derniers jours']].reverse())periode.prepend(new Option(n,v));
+  const choix=el('select','');choix.id="source";
+  choix.style.cssText='font:inherit;width:100%;padding:8px;margin-bottom:6px';
+  for(const [v,n] of [['','Toutes les sources'],['wwr','We Work Remotely'],['hn','Hacker News']])choix.append(new Option(n,v));
+  periode.before(choix);
+  const titre=el('h2','Hacker News');
+  $('etat').before(titre);
+  choix.onchange=()=>{
+    const wwr=document.querySelector('section');
+    if(wwr)wwr.hidden=choix.value==='hn';
+    for(const x of [titre,$('etat'),$('liste')])x.hidden=choix.value==='wwr';
+  };
+})();
+</script>
 </body></html>
