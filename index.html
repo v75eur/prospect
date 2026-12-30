@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="format-detection" content="telephone=no">
 <script id="verrou">
 document.documentElement.style.visibility='hidden';
 (async()=>{
@@ -376,6 +377,34 @@ fiche=function(l){
     $('etat').textContent=donnees.length+' fiche(s) exportée(s)'+(format.value==='PDF'&&donnees.length>2000?' (PDF limité à 2000)':'');
   };
 })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.20/bundle/libphonenumber-max.js"></script>
+<script>
+function numero(brut){
+  if(String(brut).includes('://'))return '';
+  for(const morceau of String(brut||'').split(/[;,\/|]| ou /)){
+    if(!/^[+\d ().-]+$/.test(morceau.trim()))continue;
+    let n=morceau.replace(/[^\d+]/g,'').replace(/^00/,'+');
+    if(/^(229|228|225|221|237)\d{8,}$/.test(n))n='+'+n;
+    n=n.replace(/^\+229(\d{8})$/,'+22901$1');
+    const c=n.replace('+','');
+    if(c.length<8||c.length>15||(n[0]!=='+'&&c.length>12)||/^(\d)\1+$/.test(c)||/12345678/.test(c))continue;
+    if(n.startsWith('+')&&window.libphonenumber){
+      const p=libphonenumber.parsePhoneNumberFromString(n);
+      if(!p||!p.isValid())continue;
+      return p.number;
+    }
+    return n;
+  }
+  return '';
+}
+const jsonBrut=json;
+json=async function(url,options){
+  const d=await jsonBrut(url,options);
+  if(Array.isArray(d))for(const l of d){if(l&&l.tel)l.tel=numero(l.tel)}
+  if(d&&d.elements)for(const x of d.elements)for(const k of ['phone','contact:phone','mobile','contact:mobile'])if(x.tags&&x.tags[k])x.tags[k]=numero(x.tags[k]);
+  return d;
+};
 </script>
 </body>
 </html>
