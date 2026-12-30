@@ -16,6 +16,7 @@ document.documentElement.style.visibility='hidden';
 <style>:root{color-scheme:light dark}body{font-family:system-ui;margin:12px;overflow-wrap:anywhere}p{white-space:pre-wrap}a{display:inline-block;margin:4px 12px 4px 0}article{border-bottom:1px solid gray}</style></head><body>
 <a href="./">← Carte</a><h1>Ils cherchent un freelance</h1>
 <a href="https://www.codeur.com/projects">Codeur</a><a href="https://www.reddit.com/r/forhire/search/?q=flair%3AHiring&restrict_sr=1&sort=new">Reddit</a><a href="https://www.facebook.com/search/posts/?q=cherche%20d%C3%A9veloppeur">Facebook</a><a href="https://www.linkedin.com/search/results/content/?keywords=cherche%20d%C3%A9veloppeur">LinkedIn</a>
+<select id="periode" style="font:inherit;width:100%;padding:8px"><option value="7">7 derniers jours</option><option value="31" selected>30 derniers jours</option><option value="92">3 mois</option><option value="99999">Tout</option></select>
 <div id="etat">Chargement…</div><div id="liste"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -32,13 +33,14 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
     }
     tout.sort((a,b)=>b.date.localeCompare(a.date));
     for(const a of tout){
-      const art=el('article','');
+      const art=el('article','');art.dataset.d=a.date;
       art.append(el('strong',new Date(a.date).toLocaleDateString('fr-FR')),el('p',a.t));
       for(const m of new Set(a.t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi)||[]))art.append(lien('✉ '+m,'mailto:'+m));
       art.append(lien('Traduire','https://translate.google.com/?sl=auto&tl=fr&op=translate&text='+encodeURIComponent(a.t.slice(0,1800))),lien('Répondre','https://news.ycombinator.com/item?id='+a.id));
       $('liste').append(art);
     }
-    $('etat').textContent=tout.length+' annonce(s)';
+    const trier=()=>{let n=0;for(const x of $('liste').children){x.hidden=Date.now()-new Date(x.dataset.d)>$('periode').value*864e5;if(!x.hidden)n++}$('etat').textContent=n?n+' annonce(s)':'Aucune annonce sur cette période, choisis plus long.'};
+    $('periode').onchange=trier;trier();
   }catch(e){$('etat').textContent='Échec du chargement, réessaie.'}
 })();
 </script></body></html>
