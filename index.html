@@ -408,5 +408,15 @@ json=async function(url,options){
   return d;
 };
 </script>
+<style>
+#etat.attente::before{content:'';display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:middle;border:3px solid #a793ff;border-top-color:transparent;border-radius:50%;animation:tourne .8s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+</style>
+<script>
+(()=>{
+  const e=document.getElementById('etat');
+  new MutationObserver(()=>e.classList.toggle('attente',e.textContent.endsWith('…'))).observe(e,{childList:true});
+})();
+</script>
 </body>
 </html>
