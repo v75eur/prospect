@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <script id="verrou">
 document.documentElement.style.visibility='hidden';
 (async()=>{
@@ -18,6 +18,8 @@ document.documentElement.style.visibility='hidden';
 <a href="./">← Carte</a><h1>Besoins récents</h1>
 <a href="https://www.codeur.com/projects" target="_blank">Codeur : projets clients</a>
 <select id="jours"><option value="1">24 heures</option><option value="7">7 jours</option><option value="30" selected>30 jours</option></select>
+<div translate="no"><select id="type"><option value="">Toutes les catégories</option><option>Besoin client</option><option>Mission freelance</option><option>Emploi</option></select>
+<select id="metier"><option value="">Tous les métiers</option><option value="web">Site web</option><option value="mobile">Application mobile</option><option value="bot">Bot et IA</option><option value="design">Design</option></select></div>
 <input id="mot" placeholder="Filtrer : site, app, bot…">
 <div id="sources"></div><div id="etat"></div><div id="liste"></div>
 <script>
@@ -25,18 +27,21 @@ const $=id=>document.getElementById(id);
 const json=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
 const texte=h=>new DOMParser().parseFromString((h||'').replace(/<\/p>|<p>|<br\s*\/?>/g,'\n'),'text/html').body.textContent.trim();
 const besoin=/(need|looking for|hiring|seeking|cherche|recherche|besoin|recrute)[^.!?\n]{0,60}(developer|développeur|developpeur|web ?site|site web|application|\bapp\b|\bbot\b|freelance|webmaster)/i;
-const offre=/seeking work|for hire|hire me|open to work|à votre service|je propose/i;
+const offre=/seeking work|available for (hire|work|freelance)|i(’|'| a)m an? [^.\n]{0,30}(developer|designer|freelancer)|je suis (un |une )?(développeur|freelance)|my services|mes services|for hire|hire me|open to work|à votre service|je propose/i;
 const tout=new Map();
+const metiers={web:/web|wordpress|front.?end|full.?stack/i,mobile:/mobile|android|\bios\b|flutter|react native/i,bot:/\bbots?\b|automat|\bai\b|\bia\b|llm/i,design:/design|figma|\bux\b|graphi/i};
+const categorie=t=>/full.?time|permanent|\bcdi\b|temps plein|salary|salaire/i.test(t)?'Emploi':/freelance|contract|mission|bounty|part.?time|prestataire/i.test(t)?'Mission freelance':'Besoin client';
+const cle=t=>t.toLowerCase().replace(/https?:\S+/g,'').replace(/[^\p{L}\p{N}]+/gu,'').slice(0,200);
 function ajouter(source,t,date,url){
   if(besoin.test(t)&&!offre.test(t))tout.set(url,{source,t,date:new Date(date),url});
 }
 function afficher(){
   const limite=Date.now()-$('jours').value*864e5, mot=$('mot').value.toLowerCase();
-  const vues=[...tout.values()].filter(a=>a.date>=limite&&a.t.toLowerCase().includes(mot)).sort((a,b)=>b.date-a.date);
+  const vues=[...tout.values()].filter(a=>a.date>=limite&&a.t.toLowerCase().includes(mot)).sort((a,b)=>b.date-a.date).filter(a=>(!$('type').value||categorie(a.t)===$('type').value)&&(!$('metier').value||metiers[$('metier').value].test(a.t))).filter((a,i,l)=>l.findIndex(b=>cle(b.t)===cle(a.t))===i);
   $('liste').textContent='';
   for(const a of vues.slice(0,100)){
     const art=document.createElement('article'), h=document.createElement('strong'), p=document.createElement('p');
-    h.textContent=a.source+' · '+a.date.toLocaleDateString('fr-FR');p.textContent=a.t.slice(0,700);art.append(h,p);
+    h.textContent=categorie(a.t)+' · '+a.source+' · '+a.date.toLocaleDateString('fr-FR');p.textContent=a.t.slice(0,700);art.append(h,p);
     const lien=(n,u)=>{const x=document.createElement('a');x.textContent=n;x.href=u;x.target='_blank';x.rel='noopener';art.append(x)};
     for(const m of new Set(a.t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi)||[]))lien('✉ '+m,'mailto:'+m);
     lien('Voir et répondre',a.url);
@@ -45,7 +50,7 @@ function afficher(){
   }
   $('etat').textContent=vues.length+' demande(s)';
 }
-$('jours').onchange=$('mot').oninput=afficher;
+$('jours').onchange=$('mot').oninput=$('type').onchange=$('metier').onchange=afficher;
 const depuis=Math.floor(Date.now()/1000)-30*86400, iso=new Date(depuis*1000).toISOString().slice(0,10);
 const phrases=['cherche un développeur','besoin d\'un site web','need a website','looking for a developer'];
 const sources={
