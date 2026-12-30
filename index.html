@@ -19,7 +19,7 @@ a{color:var(--accent);display:inline-block;margin:4px 12px 4px 0}
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<header><a href="demandes.html">Demandes GitHub</a>
+<header><a href="annonces.html">Annonces freelance</a> <a href="demandes.html">Demandes GitHub</a>
 <input id="lieu" placeholder="Aller à (pays, ville), puis Entrée">
 <button id="moi">Autour de moi</button>
 <select id="type"><option value="shop">Boutiques</option><option value="shop|amenity|office|craft|tourism|leisure|healthcare">Tout</option><option value="office">Bureaux et agences</option><option value="craft">Artisans</option><option value="amenity">Services, écoles, restos</option><option value="tourism">Hôtels et tourisme</option></select>
@@ -210,7 +210,7 @@ pdf.onclick=()=>{
 </script>
 <script>
 const choix=el('select');choix.id='contacts';
-for(const [v,n] of [['','Tous les résultats'],['contact','Avec téléphone, WhatsApp ou email'],['tel','Avec téléphone'],['email','Avec email'],['wa','WhatsApp indiqué']])choix.append(new Option(n,v));
+for(const [v,n] of [['','Tous les résultats'],['sanssite','Sans site web, avec contact'],['contact','Avec téléphone, WhatsApp ou email'],['tel','Avec téléphone'],['email','Avec email'],['wa','WhatsApp indiqué']])choix.append(new Option(n,v));
 $('etat').before(choix);
 const net=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const note=l=>(l.wa?4:0)+(l.tel?3:0)+(l.email?3:0)+(l.site?1:0);
@@ -218,7 +218,7 @@ let base=[],montre;
 function filtrer(){
   if(lignes!==montre)base=lignes;
   const c=choix.value, mot=$('filtre')?net($('filtre').value):'';
-  montre=lignes=base.filter(l=>(!c||(c==='contact'?l.tel||l.wa||l.email:l[c]))&&(!mot||net(l.nom+' '+Object.values(l.tags).join(' ')).includes(mot))).sort((a,b)=>note(b)-note(a));
+  montre=lignes=base.filter(l=>(!c||(c==='sanssite'?(!l.site||/facebook\.com|instagram\.com|linkedin\.com|twitter\.com|tiktok\.com/i.test(l.site))&&(l.tel||l.wa||l.email):c==='contact'?l.tel||l.wa||l.email:l[c]))&&(!mot||net(l.nom+' '+Object.values(l.tags).join(' ')).includes(mot))).sort((a,b)=>note(b)-note(a));
   points.clearLayers();$('liste').textContent='';
   for(const l of lignes.slice(0,400))L.circleMarker([l.lat,l.lon],{radius:7}).bindPopup(()=>fiche(l)).addTo(points);
   for(const l of lignes.slice(0,30))$('liste').append(fiche(l));
