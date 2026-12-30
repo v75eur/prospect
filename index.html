@@ -298,5 +298,18 @@ fiche=function(l){
   return f;
 };
 </script>
+<script>
+const ficheReseaux=fiche;
+fiche=function(l){
+  const f=ficheReseaux(l), zone=el('div');
+  const connus=new Set(Object.values(l.tags).join(' ').match(/https?:\/\/[^\s;|]*(facebook|instagram|linkedin|tiktok|twitter|youtube)\.com[^\s;|]*/gi)||[]);
+  for(const u of connus)zone.append(lien('Page '+new URL(u).hostname.replace('www.','').split('.')[0],u));
+  const ville=l.tags['addr:city']||l.tags.adresse||$('lieu').value;
+  for(const [nom,site] of [['Instagram','instagram.com'],['LinkedIn','linkedin.com/company'],['TikTok','tiktok.com']])
+    zone.append(lien('Chercher '+nom,'https://www.google.com/search?q='+encodeURIComponent('site:'+site+' "'+l.nom+'" '+ville)));
+  f.append(zone);
+  return f;
+};
+</script>
 </body>
 </html>
