@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demandes GitHub</title>
+<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:12px;overflow-wrap:anywhere}input,select,button{font:inherit;box-sizing:border-box;width:100%;padding:8px;margin-bottom:6px}article{border-bottom:1px solid gray;padding:8px 0}</style></head>
+<body>
+<a href="./">← Carte</a>
+<h1>Demandes sur GitHub</h1>
+<input id="mot" value="website" placeholder="website, bot, android, dashboard…">
+<select id="genre"><option value="label:bounty">Avec prime (bounty)</option><option value='label:"help wanted"'>Aide recherchée</option></select>
+<button id="go">Chercher</button>
+<div id="etat"></div><div id="liste"></div>
+<script>
+const $=id=>document.getElementById(id);
+$('go').onclick=async()=>{
+  $('etat').textContent='Recherche…';$('liste').textContent='';
+  try{
+    const q=$('mot').value+' is:issue is:open no:assignee '+$('genre').value;
+    const r=await fetch('https://api.github.com/search/issues?sort=created&order=desc&per_page=30&q='+encodeURIComponent(q));
+    if(!r.ok)throw new Error('GitHub '+r.status);
+    const d=await r.json();
+    for(const i of d.items){
+      const art=document.createElement('article'), a=document.createElement('a'), info=document.createElement('div');
+      a.href=i.html_url;a.target='_blank';a.rel='noopener';a.textContent=i.title;
+      info.textContent=i.repository_url.split('/repos/')[1]+' · '+new Date(i.created_at).toLocaleDateString('fr-FR')+' · '+i.comments+' commentaire(s)';
+      art.append(a,info);$('liste').append(art);
+    }
+    $('etat').textContent=d.items.length+' demande(s) récente(s)';
+  }catch(e){$('etat').textContent='Échec : '+e.message+'. Réessaie dans une minute.'}
+};
+</script>
+</body></html>
