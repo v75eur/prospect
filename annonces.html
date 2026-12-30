@@ -11,13 +11,11 @@ function el(t,x){const e=document.createElement(t);e.textContent=x;return e}
 function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
 (async()=>{
   try{
-    const d=await json('https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=20');
+    const d=await json('https://hn.algolia.com/api/v1/search_by_date?query=%22seeking%20freelancer%22&tags=comment&hitsPerPage=300');
     const tout=[];
-    for(const fil of d.hits.filter(h=>/freelancer/i.test(h.title)).slice(0,4)){
-      for(const c of (await json('https://hn.algolia.com/api/v1/items/'+fil.objectID)).children){
-        const t=new DOMParser().parseFromString((c.text||'').replace(/<p>/g,'\n\n'),'text/html').body.textContent.trim();
-        if(/^\W*seeking\s+freelancers?\b/i.test(t))tout.push({t,id:c.id,date:c.created_at});
-      }
+    for(const c of d.hits){
+      const t=new DOMParser().parseFromString((c.comment_text||'').replace(/<p>/g,'\n\n'),'text/html').body.textContent.trim();
+      if(/^\W*seeking\s+freelancers?\b/i.test(t))tout.push({t,id:c.objectID,date:c.created_at});
     }
     tout.sort((a,b)=>b.date.localeCompare(a.date));
     for(const a of tout){
