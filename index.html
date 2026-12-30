@@ -208,5 +208,51 @@ pdf.onclick=()=>{
   doc.save('prospects.pdf');
 };
 </script>
+<script>
+const choix=el('select');choix.id='contacts';
+for(const [v,n] of [['','Tous les résultats'],['contact','Avec téléphone, WhatsApp ou email'],['tel','Avec téléphone'],['email','Avec email'],['wa','WhatsApp indiqué']])choix.append(new Option(n,v));
+$('etat').before(choix);
+const net=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const note=l=>(l.wa?4:0)+(l.tel?3:0)+(l.email?3:0)+(l.site?1:0);
+let base=[],montre;
+function filtrer(){
+  if(lignes!==montre)base=lignes;
+  const c=choix.value, mot=$('filtre')?net($('filtre').value):'';
+  montre=lignes=base.filter(l=>(!c||(c==='contact'?l.tel||l.wa||l.email:l[c]))&&(!mot||net(l.nom+' '+Object.values(l.tags).join(' ')).includes(mot))).sort((a,b)=>note(b)-note(a));
+  points.clearLayers();$('liste').textContent='';
+  for(const l of lignes.slice(0,400))L.circleMarker([l.lat,l.lon],{radius:7}).bindPopup(()=>fiche(l)).addTo(points);
+  for(const l of lignes.slice(0,30))$('liste').append(fiche(l));
+  $('csv').disabled=!lignes.length;
+  $('etat').textContent=lignes.length+' résultat(s) : '+lignes.filter(l=>l.tel).length+' avec téléphone, '+lignes.filter(l=>l.email).length+' avec email';
+}
+choix.onchange=filtrer;
+if($('filtre'))$('filtre').onchange=filtrer;
+const cache={};
+const chercherBase=chercher;
+chercher=async function(point){
+  if(occupe)return;
+  await chercherBase(point);
+  occupe=true;
+  let echec=false;
+  try{
+    const dossier='https://raw.githubusercontent.com/v75eur/prospect/main/data/';
+    const p=point.wrap(), r=$('rayon').value*1000;
+    const tout=[...lignes];
+    for(const ville of Object.keys(await json(dossier+'index.json?t='+Date.now()))){
+      cache[ville]=cache[ville]||await json(dossier+ville+'.json?t='+Date.now());
+      for(const o of cache[ville]){
+        if(carte.distance(p,[o.lat,o.lon])>r)continue;
+        const d=tout.find(l=>net(l.nom)===net(o.nom)&&carte.distance([l.lat,l.lon],[o.lat,o.lon])<150);
+        if(!d)tout.push({...o,tags:{...o.tags}});
+        else for(const k of ['tel','wa','email','site'])if(!d[k])d[k]=o[k];
+      }
+    }
+    lignes=tout;
+  }catch(e){echec=true}
+  filtrer();
+  if(echec)$('etat').textContent+='. Données Overture non chargées.';
+  occupe=false;
+};
+</script>
 </body>
 </html>
