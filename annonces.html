@@ -184,7 +184,7 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
   const choix=$('source'), periode=$('periode');
   const trouver=(balise,nom)=>[...document.querySelectorAll(balise)].find(x=>x.textContent===nom);
   const titreWwr=trouver('h2','We Work Remotely'), wwr=titreWwr&&titreWwr.closest('section');
-  const sources=[['freelancer','Freelancer.com : projets payés','https://www.freelancer.com/'],['remoteok','Remote OK : emplois à distance','https://remoteok.com/'],['jobicy','Jobicy : emplois à distance','https://jobicy.com/']];
+  const sources=[['freelancer','Freelancer.com : projets payés','https://www.freelancer.com/'],['remoteok','Remote OK : emplois à distance','https://remoteok.com/'],['jobicy','Jobicy : emplois à distance','https://jobicy.com/'],['primes','Primes GitHub : code payé à vérifier','https://github.com/']];
   const boites={};
   let apres=wwr;
   for(const [cle,nom,site] of sources){

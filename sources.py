@@ -1,4 +1,4 @@
-import datetime as dt, html, json, os, re, time, urllib.request
+import datetime as dt, html, json, os, re, time, urllib.parse, urllib.request
 
 def lire(url):
     req = urllib.request.Request(url, headers={"User-Agent": "v75eur-prospect"})
@@ -41,13 +41,23 @@ def jobicy():
                "infos": " · ".join(x for x in (", ".join(genre) if isinstance(genre, list) else genre, montant) if x),
                "texte": texte(j.get("jobDescription"))}
 
+def primes():
+    q = urllib.parse.quote('label:"\U0001F48E Bounty" state:open type:issue no:assignee')
+    req = urllib.request.Request("https://api.github.com/search/issues?sort=created&order=desc&per_page=50&q=" + q, headers={"User-Agent": "v75eur-prospect"})
+    if os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
+    for i in json.load(urllib.request.urlopen(req, timeout=30))["items"]:
+        montants = [l["name"] for l in i["labels"] if "$" in l["name"]]
+        yield {"titre": i["repository_url"].split("/repos/")[1] + " : " + i["title"], "url": i["html_url"], "date": date(i["created_at"]),
+               "infos": " · ".join(montants + [f'{i["comments"]} commentaire(s)']), "texte": texte(i.get("body"))}
+
 try:
     with open("data/sources.json", encoding="utf-8") as f:
         tout = json.load(f)
 except (OSError, ValueError):
     tout = {}
 reussites = 0
-for nom, source in (("freelancer", freelancer), ("remoteok", remoteok), ("jobicy", jobicy)):
+for nom, source in (("freelancer", freelancer), ("remoteok", remoteok), ("jobicy", jobicy), ("primes", primes)):
     ancien = tout.get(nom, {})
     # Jobicy demande de ne pas interroger son API plus d'une fois par heure
     if nom == "jobicy" and time.time() - ancien.get("lu", 0) < 3600:
