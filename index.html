@@ -196,7 +196,7 @@ position.onclick=()=>{
     const ici=[p.coords.latitude,p.coords.longitude];
     if(!moiPoint)moiPoint=L.circleMarker(ici,{radius:9,color:'#fff',fillColor:'#1a73e8',fillOpacity:1}).addTo(carte);
     moiPoint.setLatLng(ici);
-    if(premier){carte.setView(ici,16);premier=false}else carte.panTo(ici);
+    if(premier){carte.setView(ici,16);premier=false}
   },()=>{arreter();$('etat').textContent='Position refusée ou indisponible.'},{enableHighAccuracy:true});
 };
 const pdf=el('button','Exporter en PDF');$('etat').before(pdf);
@@ -403,10 +403,14 @@ function numero(brut){
   }
   return '';
 }
+function verifierPlusTard(l){
+  const brut=l.tel, fixer=(o,v)=>Object.defineProperty(o,'tel',{value:v,writable:true,enumerable:true,configurable:true});
+  Object.defineProperty(l,'tel',{enumerable:true,configurable:true,get(){const v=numero(brut);fixer(this,v);return v},set(v){fixer(this,v)}});
+}
 const jsonBrut=json;
 json=async function(url,options){
   const d=await jsonBrut(url,options);
-  if(Array.isArray(d))for(const l of d){if(l&&l.tel)l.tel=numero(l.tel)}
+  if(Array.isArray(d))for(const l of d){if(l&&l.tel)verifierPlusTard(l)}
   if(d&&d.elements)for(const x of d.elements)for(const k of ['phone','contact:phone','mobile','contact:mobile'])if(x.tags&&x.tags[k])x.tags[k]=numero(x.tags[k]);
   return d;
 };
