@@ -64,5 +64,12 @@ except FileNotFoundError:
     index = {}
 index[slug] = f"{ville} ({len(lignes)})"
 json.dump(index, open("data/index.json", "w"), ensure_ascii=False)
+try:
+    zones = json.load(open("data/zones.json"))
+except FileNotFoundError:
+    zones = {}
+if lignes:
+    zones[slug] = [min(l["lat"] for l in lignes), max(l["lat"] for l in lignes), min(l["lon"] for l in lignes), max(l["lon"] for l in lignes)]
+json.dump(zones, open("data/zones.json", "w"))
 os.remove("brut.geojson")
 print(len(lignes), "lieux")

@@ -238,7 +238,10 @@ chercher=async function(point){
     const dossier='https://raw.githubusercontent.com/v75eur/prospect/main/data/';
     const p=point.wrap(), r=$('rayon').value*1000;
     const tout=[...lignes];
+    const zones=await json(dossier+'zones.json?t='+Date.now()).catch(()=>({}));
     for(const ville of Object.keys(await json(dossier+'index.json?t='+Date.now()))){
+      const z=zones[ville];
+      if(z&&carte.distance(p,[Math.max(z[0],Math.min(p.lat,z[1])),Math.max(z[2],Math.min(p.lng,z[3]))])>r)continue;
       cache[ville]=cache[ville]||await json(dossier+ville+'.json?t='+Date.now());
       for(const o of cache[ville]){
         if(carte.distance(p,[o.lat,o.lon])>r)continue;
