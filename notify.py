@@ -1,0 +1,125 @@
+import datetime as dt, hashlib, html, json, os, re, urllib.parse, urllib.request
+
+TOPIC = os.environ["NTFY_TOPIC"]
+maintenant = dt.datetime.now(dt.timezone.utc)
+
+def lire(url, jeton=False):
+    req = urllib.request.Request(url, headers={"User-Agent": "v75eur-prospect"})
+    if jeton and os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
+    return json.load(urllib.request.urlopen(req, timeout=30))
+
+def net(x):
+    return html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?i)<br\s*/?>|</p>|<p>", "\n", x or ""))).strip()
+
+def q(x):
+    return urllib.parse.quote(x)
+
+besoin = re.compile(r"(need|looking for|hiring|seeking|cherche|recherche|besoin|recrute)[^.!?\n]{0,60}(developer|développeur|developpeur|web ?site|site web|application|\bapp\b|\bbot\b|freelance|webmaster)", re.I)
+offre = re.compile(r"seeking work|available for (hire|work|freelance)|i(’|'| a)m an? [^.\n]{0,30}(developer|designer|freelancer)|je suis (un |une )?(développeur|freelance)|my services|mes services|for hire|hire me|open to work|à votre service|je propose", re.I)
+items = []
+
+def ajouter(source, titre, url, date, filtrer=False):
+    if filtrer and (not besoin.search(titre) or offre.search(titre)):
+        return
+    d = dt.datetime.fromisoformat(date.replace("Z", "+00:00"))
+    items.append((d.astimezone(dt.timezone.utc).isoformat(), source, " ".join(titre.split())[:90], url))
+
+def fichiers():
+    with open("data/wwr.json", encoding="utf-8") as f:
+        for o in json.load(f):
+            ajouter("WWR", o["titre"], o["url"], o["date"])
+    with open("data/sources.json", encoding="utf-8") as f:
+        for nom, bloc in json.load(f).items():
+            for o in bloc["offres"]:
+                ajouter(nom, o["titre"] + (" | " + o["infos"] if nom == "freelancer" else ""), o["url"], o["date"])
+
+def hn():
+    for x in lire("https://hn.algolia.com/api/v1/search_by_date?query=%22seeking%20freelancer%22&tags=comment&hitsPerPage=100")["hits"]:
+        t = net(x.get("comment_text"))
+        if re.match(r"\W*seeking\s+freelancers?\b", t, re.I):
+            ajouter("HN freelance", t, "https://news.ycombinator.com/item?id=" + x["objectID"], x["created_at"])
+    for mot in ("need a website", "looking for a developer"):
+        for x in lire("https://hn.algolia.com/api/v1/search_by_date?tags=(comment,story)&hitsPerPage=50&query=" + q(f'"{mot}"'))["hits"]:
+            ajouter("Hacker News", net((x.get("title") or "") + "\n" + (x.get("comment_text") or x.get("story_text") or "")), "https://news.ycombinator.com/item?id=" + x["objectID"], x["created_at"], True)
+
+def bluesky():
+    for mot in ("cherche un développeur", "besoin d'un site web", "need a website", "looking for a developer"):
+        for x in lire("https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=50&q=" + q(f'"{mot}"'))["posts"]:
+            ajouter("Bluesky", x["record"]["text"], "https://bsky.app/profile/" + x["author"]["handle"] + "/post/" + x["uri"].split("/")[-1], x["record"]["createdAt"], True)
+
+def mastodon():
+    for tag in ("hiring", "freelance", "developpeur", "recrutement", "website"):
+        for x in lire(f"https://mastodon.social/api/v1/timelines/tag/{tag}?limit=40"):
+            ajouter("Mastodon", net(x["content"]), x["url"], x["created_at"], True)
+
+def github():
+    base = "https://api.github.com/search/issues?sort=created&order=desc&per_page=30&q="
+    for mot in ('"need a website"', '"looking for a developer"'):
+        for i in lire(base + q(mot + " is:issue is:open"), True)["items"]:
+            ajouter("GitHub", i["title"] + " " + (i.get("body") or ""), i["html_url"], i["created_at"], True)
+    for genre in ("label:bounty", 'label:"help wanted"'):
+        for i in lire(base + q("website is:issue is:open no:assignee " + genre), True)["items"]:
+            ajouter("GitHub " + ("prime" if "bounty" in genre else "aide"), i["title"], i["html_url"], i["created_at"])
+
+for source in (fichiers, hn, bluesky, mastodon, github):
+    try:
+        source()
+    except Exception as e:
+        print("ECHEC", source.__name__, e)
+
+try:
+    with open("data/ntfy.json", encoding="utf-8") as f:
+        etat = json.load(f)
+    premier = False
+except OSError:
+    etat = {"vus": [], "attente": [], "jour": "", "n": 0}
+    premier = True
+
+vus = set(etat["vus"])
+limite = (maintenant - dt.timedelta(days=3)).isoformat()
+for date, source, titre, url in items:
+    h = hashlib.sha1(url.encode()).hexdigest()[:16]
+    if h in vus:
+        continue
+    vus.add(h)
+    etat["vus"].append(h)
+    if not premier and date >= limite:
+        etat["attente"].append([date, f"[{source}] {titre}\n{url}"])
+etat["attente"] = sorted(etat["attente"], reverse=True)[:3000]
+etat["vus"] = etat["vus"][-30000:]
+
+def envoyer(titre, message, lien=None):
+    d = {"topic": TOPIC, "title": titre, "message": message}
+    if lien:
+        d["click"] = lien
+    urllib.request.urlopen(urllib.request.Request("https://ntfy.sh/", json.dumps(d).encode(), {"Content-Type": "application/json"}), timeout=30)
+
+jour = maintenant.date().isoformat()
+if etat["jour"] != jour:
+    etat["jour"], etat["n"] = jour, 0
+# ntfy.sh gratuit : on reste sous 250 messages par jour, repartis sur la journee
+permis = min(240, 40 + int(200 * (maintenant.hour * 60 + maintenant.minute) / 1440)) - etat["n"]
+try:
+    if premier:
+        envoyer("Alertes activees", f"{len(vus)} annonces existantes ignorees. Tu recevras les nouvelles.")
+    for _ in range(max(0, min(4, permis))):
+        lot, taille = [], 0
+        for _date, ligne in etat["attente"]:
+            t = len(ligne.encode()) + 2
+            if taille + t > 3800:
+                break
+            lot.append(ligne)
+            taille += t
+        if not lot:
+            break
+        envoyer(f"{len(lot)} nouvelle(s) annonce(s)", "\n\n".join(lot), lot[0].rsplit("\n", 1)[1] if len(lot) == 1 else None)
+        del etat["attente"][:len(lot)]
+        etat["n"] += 1
+except Exception as e:
+    print("ECHEC ntfy", e)
+    if premier:
+        raise SystemExit(1)
+print("lues", len(items), "en attente", len(etat["attente"]), "messages du jour", etat["n"])
+with open("data/ntfy.json", "w", encoding="utf-8") as f:
+    json.dump(etat, f, ensure_ascii=False)
