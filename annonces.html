@@ -129,4 +129,54 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
   preparer();
 })();
 </script>
+<script id="traduction">
+(()=>{
+  const style=document.createElement('style');
+  style.textContent='a[href*="translate.google.com"]{display:none!important}.trad{display:block;width:100%;font:inherit;padding:8px;margin:6px 0}';
+  document.head.append(style);
+  function morceaux(t){
+    const liste=[];let bloc='';
+    for(const mot of t.match(/\S{1,100}\s*/g)||[]){
+      if(new TextEncoder().encode(bloc+mot).length>450){liste.push(bloc);bloc=''}
+      bloc+=mot;
+    }
+    if(bloc)liste.push(bloc);
+    return liste;
+  }
+  async function traduire(t){
+    let fr='';
+    for(const m of morceaux(t)){
+      const d=await(await fetch('https://api.mymemory.translated.net/get?langpair=Autodetect|fr&q='+encodeURIComponent(m))).json();
+      if(Number(d.responseStatus)!==200)throw new Error(d.responseDetails||d.responseStatus);
+      fr+=d.responseData.translatedText+(/\n\s*$/.test(m)?'\n':' ');
+    }
+    return fr;
+  }
+  function preparer(){
+    for(const art of document.querySelectorAll('article:not([data-trad])')){
+      const p=art.querySelector('p');
+      if(!p)continue;
+      art.dataset.trad='1';
+      const b=document.createElement('button');
+      b.className='trad';b.translate=false;b.textContent='Traduire en français';
+      let original=null;
+      b.onclick=async()=>{
+        if(original!==null){p.textContent=original;original=null;b.textContent='Traduire en français';return}
+        const texte=p.textContent;
+        b.disabled=true;b.textContent='Traduction…';
+        try{
+          const fr=await traduire(texte.slice(0,2000));
+          original=texte;p.textContent=fr+(texte.length>2000?'\n[Suite non traduite]':'');
+          if(p.closest('details'))p.closest('details').open=true;
+          b.textContent='Voir l’original';
+        }catch(e){b.textContent='Traduction indisponible, réessayer'}
+        b.disabled=false;
+      };
+      art.append(b);
+    }
+  }
+  new MutationObserver(preparer).observe(document.body,{childList:true,subtree:true});
+  preparer();
+})();
+</script>
 </body></html>
