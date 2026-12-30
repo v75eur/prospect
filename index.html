@@ -254,5 +254,33 @@ chercher=async function(point){
   occupe=false;
 };
 </script>
+<script>
+const bouton=L.control({position:'bottomright'});
+bouton.onAdd=()=>{
+  const b=el('button','◎ Moi');b.style.cssText='width:auto;font-size:18px;margin:0';
+  L.DomEvent.disableClickPropagation(b);b.onclick=()=>position.click();return b;
+};
+bouton.addTo(carte);
+let trajet=null;
+const ficheCarte=fiche;
+fiche=function(l){
+  const f=ficheCarte(l), b=el('button','Tracer la route ici');
+  b.onclick=()=>{
+    $('etat').textContent='Calcul du trajet…';
+    navigator.geolocation.getCurrentPosition(async p=>{
+      try{
+        const d=await json('https://router.project-osrm.org/route/v1/driving/'+p.coords.longitude+','+p.coords.latitude+';'+l.lon+','+l.lat+'?overview=full&geometries=geojson');
+        const r=d.routes[0];
+        if(trajet)trajet.remove();
+        trajet=L.geoJSON(r.geometry,{interactive:false,style:{color:'#1a73e8',weight:5}}).addTo(carte);
+        carte.closePopup();carte.fitBounds(trajet.getBounds());$('carte').scrollIntoView();
+        $('etat').textContent=l.nom+' : '+(r.distance/1000).toFixed(1)+' km, environ '+Math.round(r.duration/60)+' min en voiture';
+      }catch(e){$('etat').textContent='Trajet indisponible.'}
+    },()=>$('etat').textContent='Active la localisation.',{enableHighAccuracy:true,timeout:20000});
+  };
+  f.children[0].after(b);
+  return f;
+};
+</script>
 </body>
 </html>
