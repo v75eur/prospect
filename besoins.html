@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<script id="verrou">
+document.documentElement.style.visibility='hidden';
+(async()=>{
+  const cle='96b37465f695fbfc56528d2823e84fc1e5c6c4a1572047f02d9a0c326b230a9b', ouvrir=()=>document.documentElement.style.visibility='';
+  try{if(localStorage.getItem('acces')===cle)return ouvrir()}catch(e){}
+  const mdp=prompt('Mot de passe')||'';
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(mdp),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new Uint8Array([131,213,81,85,156,214,92,242,180,159,136,14,225,21,149,198]),iterations:300000},base,256);
+  if([...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')!==cle){alert('Mot de passe incorrect');return location.reload()}
+  try{localStorage.setItem('acces',cle)}catch(e){}
+  ouvrir();
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Besoins récents</title>
+<style>:root{color-scheme:light dark}body{font-family:system-ui;margin:12px;overflow-wrap:anywhere}select,input{font:inherit;box-sizing:border-box;width:100%;padding:8px;margin-bottom:6px}article{border-bottom:1px solid gray;padding:8px 0}p{white-space:pre-wrap}a{display:inline-block;margin:4px 12px 4px 0;color:#8b6cf0}</style></head><body>
+<a href="./">← Carte</a><h1>Besoins récents</h1>
+<a href="https://www.codeur.com/projects" target="_blank">Codeur : projets clients</a>
+<select id="jours"><option value="1">24 heures</option><option value="7">7 jours</option><option value="30" selected>30 jours</option></select>
+<input id="mot" placeholder="Filtrer : site, app, bot…">
+<div id="sources"></div><div id="etat"></div><div id="liste"></div>
+<script>
+const $=id=>document.getElementById(id);
+const json=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+const texte=h=>new DOMParser().parseFromString((h||'').replace(/<\/p>|<p>|<br\s*\/?>/g,'\n'),'text/html').body.textContent.trim();
+const besoin=/(need|looking for|hiring|seeking|cherche|recherche|besoin|recrute)[^.!?\n]{0,60}(developer|développeur|developpeur|web ?site|site web|application|\bapp\b|\bbot\b|freelance|webmaster)/i;
+const offre=/seeking work|for hire|hire me|open to work|à votre service|je propose/i;
+const tout=new Map();
+function ajouter(source,t,date,url){
+  if(besoin.test(t)&&!offre.test(t))tout.set(url,{source,t,date:new Date(date),url});
+}
+function afficher(){
+  const limite=Date.now()-$('jours').value*864e5, mot=$('mot').value.toLowerCase();
+  const vues=[...tout.values()].filter(a=>a.date>=limite&&a.t.toLowerCase().includes(mot)).sort((a,b)=>b.date-a.date);
+  $('liste').textContent='';
+  for(const a of vues.slice(0,100)){
+    const art=document.createElement('article'), h=document.createElement('strong'), p=document.createElement('p');
+    h.textContent=a.source+' · '+a.date.toLocaleDateString('fr-FR');p.textContent=a.t.slice(0,700);art.append(h,p);
+    const lien=(n,u)=>{const x=document.createElement('a');x.textContent=n;x.href=u;x.target='_blank';x.rel='noopener';art.append(x)};
+    for(const m of new Set(a.t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi)||[]))lien('✉ '+m,'mailto:'+m);
+    lien('Voir et répondre',a.url);
+    lien('Traduire','https://translate.google.com/?sl=auto&tl=fr&op=translate&text='+encodeURIComponent(a.t.slice(0,1500)));
+    $('liste').append(art);
+  }
+  $('etat').textContent=vues.length+' demande(s)';
+}
+$('jours').onchange=$('mot').oninput=afficher;
+const depuis=Math.floor(Date.now()/1000)-30*86400, iso=new Date(depuis*1000).toISOString().slice(0,10);
+const phrases=['cherche un développeur','besoin d\'un site web','need a website','looking for a developer'];
+const sources={
+  'Bluesky':async()=>{for(const q of phrases){
+    const d=await json('https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=50&q='+encodeURIComponent('"'+q+'"'));
+    for(const x of d.posts)ajouter('Bluesky',x.record.text,x.record.createdAt,'https://bsky.app/profile/'+x.author.handle+'/post/'+x.uri.split('/').pop());
+  }},
+  'Mastodon':async()=>{for(const tag of ['hiring','freelance','developpeur','recrutement','website']){
+    for(const x of await json('https://mastodon.social/api/v1/timelines/tag/'+tag+'?limit=40'))ajouter('Mastodon',texte(x.content),x.created_at,x.url);
+  }},
+  'Hacker News':async()=>{for(const q of ['seeking freelancer','need a website','looking for a developer']){
+    const d=await json('https://hn.algolia.com/api/v1/search_by_date?tags=(comment,story)&hitsPerPage=50&numericFilters=created_at_i>'+depuis+'&query='+encodeURIComponent('"'+q+'"'));
+    for(const x of d.hits)ajouter('Hacker News',texte((x.title||'')+'\n'+(x.comment_text||x.story_text||'')),x.created_at,'https://news.ycombinator.com/item?id='+x.objectID);
+  }},
+  'GitHub':async()=>{for(const q of ['"need a website"','"looking for a developer"']){
+    const d=await json('https://api.github.com/search/issues?sort=created&per_page=30&q='+encodeURIComponent(q+' is:issue is:open created:>'+iso));
+    for(const x of d.items)ajouter('GitHub',x.title+'\n'+(x.body||''),x.created_at,x.html_url);
+  }}
+};
+for(const [nom,lire] of Object.entries(sources)){
+  const ligne=document.createElement('div');ligne.textContent=nom+' : recherche…';$('sources').append(ligne);
+  lire().then(()=>ligne.textContent=nom+' : OK',e=>ligne.textContent=nom+' : indisponible ('+e.message+')').finally(afficher);
+}
+</script></body></html>
