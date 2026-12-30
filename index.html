@@ -311,5 +311,71 @@ fiche=function(l){
   return f;
 };
 </script>
+<script>
+(()=>{
+  const panneau=el('details'), titre=el('summary','Exporter');
+  panneau.id='export';panneau.style.cssText='width:100%;margin-bottom:6px';titre.style.padding='8px 0';
+  const contenu=el('select'), format=el('select'), bouton=el('button','Télécharger');
+  for(const [v,n] of [['tout','Tout'],['tel','Nom + téléphone / WhatsApp'],['email','Nom + email'],['contacts','Nom + téléphone + email']])contenu.append(new Option(n,v));
+  for(const v of ['PDF','CSV','JSON'])format.append(new Option(v,v));
+  panneau.append(titre,el('div','Contenu'),contenu,el('div','Format'),format,bouton,$('csv'));
+  if(typeof pdf!=='undefined')panneau.append(pdf);
+  $('etat').before(panneau);
+  function preparer(){
+    const c=contenu.value;
+    return lignes.filter(l=>c==='tout'||(c==='tel'?l.tel||l.wa:c==='email'?l.email:l.tel||l.wa||l.email)).map(l=>{
+      const o={Nom:l.nom};
+      if(c!=='email'){o['Téléphone']=l.tel;o.WhatsApp=l.wa}
+      if(c!=='tel')o.Email=l.email;
+      if(c==='tout'){o.Site=l.site;o.Adresse=l.tags.adresse||l.tags['addr:street']||'';o['Catégorie']=l.tags.categorie||l.tags.shop||l.tags.amenity||l.tags.office||l.tags.craft||'';o.Latitude=l.lat;o.Longitude=l.lon}
+      return o;
+    });
+  }
+  function enregistrer(texte,type,nom){
+    const a=el('a');a.href=URL.createObjectURL(new Blob([texte],{type}));a.download=nom;a.click();
+  }
+  function enPdf(donnees,nom){
+    const doc=new window.jspdf.jsPDF();
+    const net=s=>String(s).replace(/[\u2018\u2019]/g,"'").replace(/[^\x20-\x7E\xA0-\xFF]/g,' ').trim();
+    const liste=donnees.slice(0,2000);
+    let y=28;
+    doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('ProspectWorld',14,14);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text(liste.length+' fiche(s) sur '+donnees.length+' - '+new Date().toLocaleDateString('fr-FR'),14,20);
+    liste.forEach((o,i)=>{
+      const titres=doc.setFont('helvetica','bold').setFontSize(11).splitTextToSize((i+1)+'. '+(net(o.Nom)||'(nom non latin)'),182);
+      const champs=Object.entries(o).filter(([k,v])=>v!==''&&!['Nom','Latitude','Longitude'].includes(k));
+      doc.setFont('helvetica','normal').setFontSize(10);
+      const blocs=champs.map(([k,v])=>[k,doc.splitTextToSize(net(v),150)]);
+      const haut=titres.length*5+blocs.reduce((s,b)=>s+b[1].length*5,0)+5;
+      if(y+haut>285){doc.addPage();y=16}
+      doc.setFont('helvetica','bold').setFontSize(11).text(titres,14,y);y+=titres.length*5;
+      doc.setFontSize(10);
+      for(const [k,v] of blocs){
+        doc.setFont('helvetica','bold').text(k,18,y);
+        doc.setFont('helvetica','normal').text(v,46,y);y+=v.length*5;
+      }
+      doc.setDrawColor(200).line(14,y-2,196,y-2);y+=5;
+    });
+    const pages=doc.getNumberOfPages();
+    for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8).text('Page '+p+' / '+pages,180,292)}
+    doc.save(nom+'.pdf');
+  }
+  bouton.onclick=()=>{
+    const donnees=preparer(), nom='prospects-'+contenu.value;
+    if(!donnees.length){$('etat').textContent='Rien à exporter : fais une recherche ou change le contenu.';return}
+    if(format.value==='JSON')enregistrer(JSON.stringify(donnees,null,2),'application/json',nom+'.json');
+    else if(format.value==='CSV'){
+      const cell=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+      const cols=Object.keys(donnees[0]);
+      enregistrer('\ufeff'+[cols.join(','),...donnees.map(o=>cols.map(k=>cell(o[k])).join(','))].join('\n'),'text/csv',nom+'.csv');
+    }else{
+      if(!window.jspdf){$('etat').textContent='Module PDF non chargé, recharge la page.';return}
+      enPdf(donnees,nom);
+    }
+    $('etat').textContent=donnees.length+' fiche(s) exportée(s)'+(format.value==='PDF'&&donnees.length>2000?' (PDF limité à 2000)':'');
+  };
+})();
+</script>
 </body>
 </html>
