@@ -280,7 +280,7 @@ chercher=async function(point){
 const bouton=L.control({position:'bottomright'});
 bouton.onAdd=()=>{
   const b=el('button','◎ Moi');b.style.cssText='width:auto;font-size:18px;margin:0';
-  L.DomEvent.disableClickPropagation(b);b.onclick=()=>position.click();return b;
+  L.DomEvent.disableClickPropagation(b);b.onclick=()=>{if(suivi!==null&&moiPoint)carte.setView(moiPoint.getLatLng(),16);else position.click()};return b;
 };
 bouton.addTo(carte);
 let trajet=null;
