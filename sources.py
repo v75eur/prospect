@@ -42,7 +42,7 @@ def jobicy():
                "texte": texte(j.get("jobDescription"))}
 
 def primes():
-    q = urllib.parse.quote('label:"\U0001F48E Bounty" state:open type:issue no:assignee')
+    q = urllib.parse.quote('label:"\U0001F48E Bounty",bounty state:open type:issue')
     req = urllib.request.Request("https://api.github.com/search/issues?sort=created&order=desc&per_page=50&q=" + q, headers={"User-Agent": "v75eur-prospect"})
     if os.environ.get("GITHUB_TOKEN"):
         req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
