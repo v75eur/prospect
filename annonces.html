@@ -85,4 +85,48 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
   };
 })();
 </script>
+<style>.masque{display:none!important}.neuf{background:#c2410c;color:#fff;border-radius:4px;padding:0 6px;margin-right:6px}</style>
+<script>
+(()=>{
+  const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+  const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  const net=s=>' '+s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const anciens=lire('prospect_vus',null), vus=new Set(anciens||[]), suivi=lire('prospect_suivi',{});
+  const style='font:inherit;box-sizing:border-box;width:100%;padding:8px;margin-bottom:6px';
+  const mots=el('input','');mots.id="mots";mots.placeholder='Mot-clé : bot, website, android…';mots.style.cssText=style;
+  const vue=el('select','');vue.style.cssText=style;
+  for(const [v,n] of [['','Toutes (sauf ignorées)'],['contactée','Contactées'],['réponse','Réponses reçues'],['ignorée','Ignorées']])vue.append(new Option(n,v));
+  const total=el('div','');
+  $('periode').after(mots,vue,total);
+  function filtrer(){
+    const mot=net(mots.value);
+    for(const a of document.querySelectorAll('article')){
+      const s=suivi[a.dataset.k]||'';
+      a.classList.toggle('masque',!(a.dataset.t.includes(mot)&&(vue.value?s===vue.value:s!=='ignorée')));
+    }
+    const n=[...document.querySelectorAll('article .neuf')].length;
+    total.textContent=n?n+' nouvelle(s) depuis ta dernière visite':'';
+  }
+  function preparer(){
+    const liste=document.querySelectorAll('article:not([data-k])');
+    if(!liste.length)return;
+    for(const a of liste){
+      const k=[...a.querySelectorAll('a')].pop().href;
+      a.dataset.k=k;a.dataset.t=net(a.textContent);
+      if(anciens&&!anciens.includes(k)){const b=el('span','Nouveau');b.className='neuf';a.prepend(b)}
+      vus.add(k);
+      const c=el('select','');c.style.cssText=style;
+      for(const [v,n] of [['','À traiter'],['contactée','Contactée'],['réponse','Réponse reçue'],['ignorée','Ignorée']])c.append(new Option(n,v));
+      c.value=suivi[k]||'';
+      c.onchange=()=>{if(c.value)suivi[k]=c.value;else delete suivi[k];ecrire('prospect_suivi',suivi);filtrer()};
+      a.append(c);
+    }
+    ecrire('prospect_vus',[...vus].slice(-3000));
+    filtrer();
+  }
+  mots.oninput=vue.onchange=filtrer;
+  new MutationObserver(preparer).observe(document.body,{childList:true,subtree:true});
+  preparer();
+})();
+</script>
 </body></html>
