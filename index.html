@@ -463,5 +463,16 @@ json=async function(url,options){
   }
 };
 </script>
+<script id="visibles">
+const ficheVisible=fiche;
+fiche=function(l){
+  const f=ficheVisible(l), valeurs={Appeler:l.tel,Email:l.email,Site:l.site};
+  for(const a of f.querySelectorAll('a')){
+    const v=valeurs[a.textContent];
+    if(v){a.textContent+=' : '+v;a.style.display='block'}
+  }
+  return f;
+};
+</script>
 </body>
 </html>
