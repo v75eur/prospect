@@ -43,4 +43,29 @@ function lien(x,u){const a=el('a',x);a.href=u;a.target='_blank';return a}
     $('periode').onchange=trier;trier();
   }catch(e){$('etat').textContent='Échec du chargement, réessaie.'}
 })();
-</script></body></html>
+</script><script>
+(()=>{
+  const boite=el('section','');
+  boite.append(el('h2','We Work Remotely'),lien('Source : We Work Remotely','https://weworkremotely.com/'));
+  const etat=el('div','Chargement…'), liste=el('div','');
+  boite.append(etat,liste);
+  $('etat').before(boite);
+  const filtrer=()=>{let n=0;for(const x of liste.children){x.hidden=Date.now()-new Date(x.dataset.d)>$('periode').value*864e5;if(!x.hidden)n++}etat.textContent=n+' offre(s)'};
+  $('periode').addEventListener('change',filtrer);
+  json('https://raw.githubusercontent.com/v75eur/prospect/main/data/wwr.json?t='+Date.now()).then(offres=>{
+    offres.sort((a,b)=>new Date(b.date)-new Date(a.date));
+    for(const o of offres){
+      const art=el('article','');art.dataset.d=o.date;
+      art.append(el('strong',o.titre),el('div',new Date(o.date).toLocaleString('fr-FR')+' · '+o.infos));
+      for(const m of o.emails)art.append(lien('Email : '+m,'mailto:'+m));
+      for(const t of o.tels)art.append(lien('Appeler : '+t,'tel:'+t.replace(/[^+0-9]/g,'')));
+      for(const u of o.liens)art.append(lien(new URL(u).hostname,u));
+      const d=el('details','');d.append(el('summary','Lire l’offre'),el('p',o.texte));
+      art.append(d,lien('Voir et postuler sur We Work Remotely',o.url));
+      liste.append(art);
+    }
+    filtrer();
+  }).catch(()=>etat.textContent='Offres pas encore disponibles, recharge dans quelques minutes.');
+})();
+</script>
+</body></html>
