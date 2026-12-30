@@ -37,7 +37,7 @@ a{color:var(--accent);display:inline-block;margin:4px 12px 4px 0}
 <input id="lieu" placeholder="Aller à (pays, ville), puis Entrée">
 <button id="moi">Autour de moi</button>
 <select id="type"><option value="shop">Boutiques</option><option value="shop|amenity|office|craft|tourism|leisure|healthcare">Tout</option><option value="office">Bureaux et agences</option><option value="craft">Artisans</option><option value="amenity">Services, écoles, restos</option><option value="tourism">Hôtels et tourisme</option></select>
-<label>Rayon : <b id="km">1</b> km<input id="rayon" type="range" min="0.5" max="50" step="0.5" value="1"></label>
+<label>Rayon : <b id="km">1</b> km<input id="rayon" type="range" min="0.5" max="10" step="0.5" value="1"></label>
 <button id="csv" disabled>Exporter en CSV</button>
 <div id="etat" role="status">Touche la carte pour chercher.</div>
 </header>
@@ -251,7 +251,9 @@ chercher=async function(point){
   try{
     const dossier='https://raw.githubusercontent.com/v75eur/prospect/main/data/';
     const p=point.wrap(), r=$('rayon').value*1000;
-    const tout=[...lignes];
+    const tout=[...lignes], parNom=new Map();
+    const indexer=l=>{const k=net(l.nom);if(!parNom.has(k))parNom.set(k,[]);parNom.get(k).push(l)};
+    tout.forEach(indexer);
     const zones=await json(dossier+'zones.json?t='+Date.now()).catch(()=>({}));
     for(const ville of Object.keys(await json(dossier+'index.json?t='+Date.now()))){
       const z=zones[ville];
@@ -259,8 +261,8 @@ chercher=async function(point){
       cache[ville]=cache[ville]||await json(dossier+ville+'.json?t='+Date.now());
       for(const o of cache[ville]){
         if(carte.distance(p,[o.lat,o.lon])>r)continue;
-        const d=tout.find(l=>net(l.nom)===net(o.nom)&&carte.distance([l.lat,l.lon],[o.lat,o.lon])<150);
-        if(!d)tout.push({...o,tags:{...o.tags}});
+        const d=(parNom.get(net(o.nom))||[]).find(l=>carte.distance([l.lat,l.lon],[o.lat,o.lon])<150);
+        if(!d){const n={...o,tags:{...o.tags}};tout.push(n);indexer(n)}
         else for(const k of ['tel','wa','email','site'])if(!d[k])d[k]=o[k];
       }
     }
