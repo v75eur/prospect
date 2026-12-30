@@ -246,6 +246,7 @@ const chercherBase=chercher;
 chercher=async function(point){
   if(occupe)return;
   await chercherBase(point);
+  const panne=$('etat').textContent.startsWith('Échec');
   occupe=true;
   let echec=false;
   try{
@@ -270,6 +271,8 @@ chercher=async function(point){
   }catch(e){echec=true}
   filtrer();
   if(echec)$('etat').textContent+='. Données Overture non chargées.';
+  if(panne)$('etat').textContent='Serveur OpenStreetMap occupé : '+lignes.length+' résultat(s) des villes importées seulement. Réessaie dans une minute.';
+  else if(!lignes.length&&base.length)$('etat').textContent='0 résultat à cause des filtres : remets « Tous les résultats » et vide le champ de filtre.';
   occupe=false;
 };
 </script>
@@ -448,6 +451,16 @@ fiche=function(l){
   };
   f.children[0].after(c);
   return f;
+};
+</script>
+<script id="secours">
+const jsonPrincipal=json;
+json=async function(url,options){
+  try{return await jsonPrincipal(url,options)}
+  catch(e){
+    if(!url.includes('overpass-api.de'))throw e;
+    return jsonPrincipal(url.replace('overpass-api.de','overpass.private.coffee'),options);
+  }
 };
 </script>
 </body>
