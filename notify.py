@@ -18,20 +18,26 @@ def q(x):
 besoin = re.compile(r"(need|looking for|hiring|seeking|cherche|recherche|besoin|recrute)[^.!?\n]{0,60}(developer|développeur|developpeur|web ?site|site web|application|\bapp\b|\bbot\b|freelance|webmaster)", re.I)
 offre = re.compile(r"seeking work|available for (hire|work|freelance)|i(’|'| a)m an? [^.\n]{0,30}(developer|designer|freelancer)|je suis (un |une )?(développeur|freelance)|my services|mes services|for hire|hire me|open to work|à votre service|je propose", re.I)
 items = []
+details = {}
+# Mots-cles : ajoute les tiens ici, separes par |
+MOTS = re.compile(r"\bbots?\b|telegram|chatbot|\bsites?\b|web ?site|web ?app|wordpress|e-?commerce|landing page|\bapk\b|android|mobile app|application|\.exe\b|desktop|logiciel|gestion|management (system|software|app)|automat", re.I)
 
 def ajouter(source, titre, url, date, filtrer=False):
     if filtrer and (not besoin.search(titre) or offre.search(titre)):
         return
     d = dt.datetime.fromisoformat(date.replace("Z", "+00:00"))
+    details.setdefault(url, titre)
     items.append((d.astimezone(dt.timezone.utc).isoformat(), source, " ".join(titre.split())[:90], url))
 
 def fichiers():
     with open("data/wwr.json", encoding="utf-8") as f:
         for o in json.load(f):
+            details[o["url"]] = o.get("infos", "") + "\n" + o.get("texte", "")
             ajouter("WWR", o["titre"], o["url"], o["date"])
     with open("data/sources.json", encoding="utf-8") as f:
         for nom, bloc in json.load(f).items():
             for o in bloc["offres"]:
+                details[o["url"]] = o.get("infos", "") + "\n" + o.get("texte", "")
                 ajouter(nom, o["titre"] + (" | " + o["infos"] if nom == "freelancer" else ""), o["url"], o["date"])
 
 def hn():
@@ -85,7 +91,11 @@ for date, source, titre, url in items:
     vus.add(h)
     etat["vus"].append(h)
     if not premier and date >= limite:
-        etat["attente"].append([date, f"[{source}] {titre}\n{url}"])
+        entree = [date, f"[{source}] {titre}\n{url}"]
+        texte = details.get(url, "").strip()
+        if MOTS.search(titre + " " + texte[:400]):
+            entree.append(texte[:2500])
+        etat["attente"].append(entree)
 etat["attente"] = sorted(etat["attente"], reverse=True)[:3000]
 etat["vus"] = etat["vus"][-30000:]
 
@@ -103,9 +113,17 @@ permis = min(240, 40 + int(200 * (maintenant.hour * 60 + maintenant.minute) / 14
 try:
     if premier:
         envoyer("Alertes activees", f"{len(vus)} annonces existantes ignorees. Tu recevras les nouvelles.")
-    for _ in range(max(0, min(4, permis))):
+    # jusqu'a 3 annonces detaillees par passage, le reste groupe
+    for e in [x for x in etat["attente"] if len(x) == 3][:max(0, min(3, permis - 1))]:
+        titre, lien = e[1].split("\n", 1)
+        corps = f"{lien}\n\n{e[2]}".encode()[:3800].decode("utf-8", "ignore")
+        envoyer(titre[:120], corps, lien)
+        etat["attente"].remove(e)
+        etat["n"] += 1
+        permis -= 1
+    for _ in range(max(0, min(1, permis))):
         lot, taille = [], 0
-        for _date, ligne in etat["attente"]:
+        for _date, ligne, *_ in etat["attente"]:
             t = len(ligne.encode()) + 2
             if taille + t > 3800:
                 break
