@@ -100,7 +100,7 @@ etat["vus"] = etat["vus"][-30000:]
 def joli(t):
     for ancien, nouveau in (("[freelancer]", "💼 Freelancer ·"), ("[HN freelance]", "🧑‍💻 Hacker News ·"), ("[WWR]", "🌐 We Work Remotely ·"),
                             ("[remoteok]", "🏠 Remote OK ·"), ("[jobicy]", "📌 Jobicy ·"), ("[primes]", "💰 Prime GitHub ·"), ("[GitHub prime]", "💰 Prime GitHub ·"),
-                            ("Langue du client :", "🗣️ Langue du client :"), ("\nEN FRANÇAIS\n", "\n━━━━━━━━━━\n🇫🇷 EN FRANÇAIS\n"),
+                            ("Langue d'origine :", "🗣️ Langue d'origine :"), ("\nEN FRANÇAIS\n", "\n━━━━━━━━━━\n🇫🇷 EN FRANÇAIS\n"),
                             ("\nORIGINAL\n", "\n━━━━━━━━━━\n🌍 ORIGINAL\n"), ("\nhttps://", "\n🔗 https://")):
         t = t.replace(ancien, nouveau)
     return "🔗 " + t if t.startswith("https://") else t
@@ -172,8 +172,10 @@ try:
         source, nom, lien, texte, _ = lire_entree(e)
         titre, reste, parties = f"{source} {fr(nom)}"[:150], fr(texte), []
         parle = langue(texte or nom)
-        if parle != "français":
-            reste = f"Langue du client : {parle}\n\nEN FRANÇAIS\n{reste}\n\nORIGINAL\n{nom}\n{texte}"
+        if parle == "français":
+            reste = f"Langue d'origine : français\n\n{texte}"
+        else:
+            reste = f"Langue d'origine : {parle}\n\nEN FRANÇAIS\n{reste}\n\nORIGINAL\n{nom}\n{texte}"
         while len(reste.encode()) > 3500:
             bout = reste.encode()[:3500].decode("utf-8", "ignore").rsplit(" ", 1)[0]
             parties.append(bout)
@@ -193,7 +195,7 @@ try:
             if len(pris) == 8:
                 break
             source, nom, lien, texte, _ = lire_entree(e)
-            morceau = f"{source} {fr(nom)}\n{fr(texte[:200])}\n{lien}"
+            morceau = f"{source} {fr(nom)}\nLangue d'origine : {langue(texte or nom)}\n{fr(texte[:200])}\n{lien}"
             t = len(morceau.encode()) + 2
             if taille + t > 3800:
                 break
