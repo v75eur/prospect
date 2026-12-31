@@ -132,12 +132,15 @@ def fr(t):
                 time.sleep(3)
     return " ".join(resultat)
 
+SUSPECT = re.compile(r"(contact|message|reach|dm|text|write)( me| us)? (on|via|at) (telegram|whats ?app)|(telegram|whats ?app) ?(:|@|\+\d)|(registration|joining|application|processing|training) fee|(deposit|investment) (is )?required|pay to (apply|join|start)|data entry|typing (job|work)|no experience (is )?(needed|required)|earn .{0,25}(per|a) day|easy money|guaranteed (profit|income|return)|gift ?cards?|seed phrase|private key|verification code|frais d.inscription|saisie de donn", re.I)
+
 def lire_entree(e):
     titre, lien = e[1].split("\n", 1)
     texte = e[2] if len(e) > 2 else ""
     prio = e[3] if len(e) > 3 else len(e) == 3
     source, _, nom = titre.partition("] ")
-    return source + "]", nom, lien, texte, prio
+    alerte = "⚠️ À vérifier " if SUSPECT.search(nom + " " + texte) else ""
+    return alerte + source + "]", nom, lien, texte, prio
 
 try:
     if premier:
