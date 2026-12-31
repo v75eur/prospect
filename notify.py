@@ -82,6 +82,14 @@ except OSError:
     etat = {"vus": [], "attente": [], "jour": "", "n": 0}
     premier = True
 
+def lieu(t):
+    zone = r"((?-i:USA|US|EU|UK)|united states|north america|europe|united kingdom|canada|latam|latin america|asia|india)"
+    if re.search(rf"\b{zone}[ -](only|based)\b|must (be )?(based|located|reside|live|living) in|on[- ]?site\b|\bhybrid\b", t, re.I):
+        return "📍 Lieu exigé : "
+    if re.search(r"anywhere in the world|worldwide|work from anywhere", t, re.I):
+        return "🌍 Ouvert partout : "
+    return ""
+
 vus = set(etat["vus"])
 limite = (maintenant - dt.timedelta(days=3)).isoformat()
 for date, source, titre, url in items:
@@ -92,6 +100,7 @@ for date, source, titre, url in items:
     etat["vus"].append(h)
     if not premier and date >= limite:
         texte = " ".join(details.get(url, "").split())
+        titre = lieu(titre + ' ' + texte) + titre
         prio = bool(MOTS.search(titre + " " + texte[:400]))
         etat["attente"].append([date, f"[{source}] {titre}\n{url}", texte[:3000 if prio else 300], prio])
 etat["attente"] = sorted(etat["attente"], reverse=True)[:1000]
