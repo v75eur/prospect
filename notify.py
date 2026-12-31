@@ -91,12 +91,10 @@ for date, source, titre, url in items:
     vus.add(h)
     etat["vus"].append(h)
     if not premier and date >= limite:
-        entree = [date, f"[{source}] {titre}\n{url}"]
-        texte = details.get(url, "").strip()
-        if MOTS.search(titre + " " + texte[:400]):
-            entree.append(texte[:2500])
-        etat["attente"].append(entree)
-etat["attente"] = sorted(etat["attente"], reverse=True)[:3000]
+        texte = " ".join(details.get(url, "").split())
+        prio = bool(MOTS.search(titre + " " + texte[:400]))
+        etat["attente"].append([date, f"[{source}] {titre}\n{url}", texte[:1500 if prio else 300], prio])
+etat["attente"] = sorted(etat["attente"], reverse=True)[:1000]
 etat["vus"] = etat["vus"][-30000:]
 
 def envoyer(titre, message, lien=None):
@@ -110,30 +108,55 @@ if etat["jour"] != jour:
     etat["jour"], etat["n"] = jour, 0
 # ntfy.sh gratuit : on reste sous 250 messages par jour, repartis sur la journee
 permis = min(240, 40 + int(200 * (maintenant.hour * 60 + maintenant.minute) / 1440)) - etat["n"]
+def fr(t):
+    if not t.strip():
+        return t
+    try:
+        req = urllib.request.Request("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t",
+                                     urllib.parse.urlencode({"q": t}).encode(), {"User-Agent": "Mozilla/5.0"})
+        r = json.load(urllib.request.urlopen(req, timeout=20))
+        return "".join(x[0] for x in r[0] if x[0])
+    except Exception as e:
+        print("ECHEC traduction", e)
+        return t
+
+def lire_entree(e):
+    titre, lien = e[1].split("\n", 1)
+    texte = e[2] if len(e) > 2 else ""
+    prio = e[3] if len(e) > 3 else len(e) == 3
+    source, _, nom = titre.partition("] ")
+    return source + "]", nom, lien, texte, prio
+
 try:
     if premier:
-        envoyer("Alertes activees", f"{len(vus)} annonces existantes ignorees. Tu recevras les nouvelles.")
-    # jusqu'a 3 annonces detaillees par passage, le reste groupe
-    for e in [x for x in etat["attente"] if len(x) == 3][:max(0, min(3, permis - 1))]:
-        titre, lien = e[1].split("\n", 1)
-        corps = f"{lien}\n\n{e[2]}".encode()[:3800].decode("utf-8", "ignore")
-        envoyer(titre[:120], corps, lien)
+        envoyer("Alertes activees", f"{len(vus)} annonces existantes ignorees.")
+    # jusqu'a 3 annonces detaillees (mes mots-cles) par passage
+    for e in [x for x in etat["attente"] if lire_entree(x)[4]][:max(0, min(3, permis - 1))]:
+        source, nom, lien, texte, _ = lire_entree(e)
+        corps = f"{lien}\n\n{fr(texte)}".encode()[:3800].decode("utf-8", "ignore")
+        envoyer(f"{source} {fr(nom)}"[:150], corps, lien)
         etat["attente"].remove(e)
         etat["n"] += 1
         permis -= 1
-    for _ in range(max(0, min(1, permis))):
-        lot, taille = [], 0
-        for _date, ligne, *_ in etat["attente"]:
-            t = len(ligne.encode()) + 2
+    # les autres : groupees, avec un extrait en francais
+    if permis > 0:
+        lot, pris, taille = [], [], 0
+        for e in etat["attente"]:
+            if len(pris) == 8:
+                break
+            source, nom, lien, texte, _ = lire_entree(e)
+            morceau = f"{source} {fr(nom)}\n{fr(texte[:200])}\n{lien}"
+            t = len(morceau.encode()) + 2
             if taille + t > 3800:
                 break
-            lot.append(ligne)
+            lot.append(morceau)
+            pris.append(e)
             taille += t
-        if not lot:
-            break
-        envoyer(f"{len(lot)} nouvelle(s) annonce(s)", "\n\n".join(lot), lot[0].rsplit("\n", 1)[1] if len(lot) == 1 else None)
-        del etat["attente"][:len(lot)]
-        etat["n"] += 1
+        if lot:
+            envoyer(f"{len(lot)} nouvelle(s) annonce(s)", "\n\n".join(lot))
+            for e in pris:
+                etat["attente"].remove(e)
+            etat["n"] += 1
 except Exception as e:
     print("ECHEC ntfy", e)
     if premier:
