@@ -20,7 +20,7 @@ offre = re.compile(r"seeking work|available for (hire|work|freelance)|i(’|'| a
 items = []
 details = {}
 # Mots-cles : ajoute les tiens ici, separes par |
-MOTS = re.compile(r"\bbots?\b|telegram|chatbot|\bsites?\b|web ?site|web ?app|wordpress|e-?commerce|landing page|\bapk\b|android|mobile app|application|\.exe\b|desktop|logiciel|gestion|management (system|software|app)|automat", re.I)
+MOTS = re.compile(r"\bbots?\b|telegram|chatbot|\bsites?\b|web ?site|web ?app|wordpress|e-?commerce|landing page|\bapk\b|android|mobile app|application|\.exe\b|desktop|logiciel|gestion|management (system|software|app)|automat|\bmt[45]\b|\bmql ?[45]?\b|meta ?trader|expert advisor|trading|trader|forex|tradingview|pine ?script|deriv|binance|\bpython\b|scrap(er|ing)|\brobots?\b", re.I)
 
 def ajouter(source, titre, url, date, filtrer=False):
     if filtrer and (not besoin.search(titre) or offre.search(titre)):
