@@ -138,6 +138,15 @@ def fr(t):
 
 SUSPECT = re.compile(r"(contact|message|reach|dm|text|write)( me| us)? (on|via|at) (telegram|whats ?app)|(telegram|whats ?app) ?(:|@|\+\d)|(registration|joining|application|processing|training) fee|(deposit|investment) (is )?required|pay to (apply|join|start)|data entry|typing (job|work)|no experience (is )?(needed|required)|earn .{0,25}(per|a) day|easy money|guaranteed (profit|income|return)|gift ?cards?|seed phrase|private key|verification code|frais d.inscription|saisie de donn", re.I)
 
+def langue(t):
+    noms = {"en": "anglais", "fr": "français", "es": "espagnol", "de": "allemand", "pt": "portugais", "it": "italien", "nl": "néerlandais", "ar": "arabe"}
+    try:
+        u = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + q(t[:300])
+        r = lire(u)
+        return noms.get(r[2], r[2]) if len(r) > 2 else "inconnue"
+    except Exception:
+        return "inconnue"
+
 def lire_entree(e):
     titre, lien = e[1].split("\n", 1)
     texte = e[2] if len(e) > 2 else ""
@@ -153,6 +162,9 @@ try:
     for e in [x for x in etat["attente"] if lire_entree(x)[4]][:max(0, min(3, permis - 1))]:
         source, nom, lien, texte, _ = lire_entree(e)
         titre, reste, parties = f"{source} {fr(nom)}"[:150], fr(texte), []
+        parle = langue(texte or nom)
+        if parle != "français":
+            reste = f"Langue du client : {parle}\n\nEN FRANÇAIS\n{reste}\n\nORIGINAL\n{nom}\n{texte}"
         while len(reste.encode()) > 3500:
             bout = reste.encode()[:3500].decode("utf-8", "ignore").rsplit(" ", 1)[0]
             parties.append(bout)

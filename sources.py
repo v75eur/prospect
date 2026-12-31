@@ -60,6 +60,8 @@ reussites = 0
 for nom, source in (("freelancer", freelancer), ("remoteok", remoteok), ("jobicy", jobicy), ("primes", primes)):
     ancien = tout.get(nom, {})
     # Jobicy demande de ne pas interroger son API plus d'une fois par heure
+    if nom == "jobicy" and os.environ.get("SANS_JOBICY"):
+        continue
     if nom == "jobicy" and time.time() - ancien.get("lu", 0) < 3600:
         continue
     try:
