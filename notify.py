@@ -1,4 +1,4 @@
-import datetime as dt, hashlib, html, json, os, re, urllib.parse, urllib.request
+import datetime as dt, hashlib, html, json, os, re, time, urllib.parse, urllib.request
 
 TOPIC = os.environ["NTFY_TOPIC"]
 maintenant = dt.datetime.now(dt.timezone.utc)
@@ -93,7 +93,7 @@ for date, source, titre, url in items:
     if not premier and date >= limite:
         texte = " ".join(details.get(url, "").split())
         prio = bool(MOTS.search(titre + " " + texte[:400]))
-        etat["attente"].append([date, f"[{source}] {titre}\n{url}", texte[:1500 if prio else 300], prio])
+        etat["attente"].append([date, f"[{source}] {titre}\n{url}", texte[:3000 if prio else 300], prio])
 etat["attente"] = sorted(etat["attente"], reverse=True)[:1000]
 etat["vus"] = etat["vus"][-30000:]
 
@@ -109,16 +109,28 @@ if etat["jour"] != jour:
 # ntfy.sh gratuit : on reste sous 250 messages par jour, repartis sur la journee
 permis = min(240, 40 + int(200 * (maintenant.hour * 60 + maintenant.minute) / 1440)) - etat["n"]
 def fr(t):
-    if not t.strip():
-        return t
-    try:
-        req = urllib.request.Request("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t",
-                                     urllib.parse.urlencode({"q": t}).encode(), {"User-Agent": "Mozilla/5.0"})
-        r = json.load(urllib.request.urlopen(req, timeout=20))
-        return "".join(x[0] for x in r[0] if x[0])
-    except Exception as e:
-        print("ECHEC traduction", e)
-        return t
+    # decoupe en petits morceaux ; une erreur laisse l'annonce en file d'attente
+    morceaux, courant = [], ""
+    for mot in re.findall(r"\S{1,200}\s*", t):
+        if len(courant) + len(mot) > 800:
+            morceaux.append(courant)
+            courant = ""
+        courant += mot
+    morceaux.append(courant)
+    resultat = []
+    for m in filter(str.strip, morceaux):
+        for essai in range(3):
+            try:
+                req = urllib.request.Request("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t",
+                                             urllib.parse.urlencode({"q": m}).encode(), {"User-Agent": "Mozilla/5.0"})
+                r = json.load(urllib.request.urlopen(req, timeout=20))
+                resultat.append("".join(x[0] for x in r[0] if x[0]))
+                break
+            except Exception:
+                if essai == 2:
+                    raise RuntimeError("traduction impossible, annonce gardee en attente")
+                time.sleep(3)
+    return " ".join(resultat)
 
 def lire_entree(e):
     titre, lien = e[1].split("\n", 1)
@@ -133,8 +145,16 @@ try:
     # jusqu'a 3 annonces detaillees (mes mots-cles) par passage
     for e in [x for x in etat["attente"] if lire_entree(x)[4]][:max(0, min(3, permis - 1))]:
         source, nom, lien, texte, _ = lire_entree(e)
-        corps = f"{lien}\n\n{fr(texte)}".encode()[:3800].decode("utf-8", "ignore")
-        envoyer(f"{source} {fr(nom)}"[:150], corps, lien)
+        titre, reste, parties = f"{source} {fr(nom)}"[:150], fr(texte), []
+        while len(reste.encode()) > 3500:
+            bout = reste.encode()[:3500].decode("utf-8", "ignore").rsplit(" ", 1)[0]
+            parties.append(bout)
+            reste = reste[len(bout):].strip()
+        parties.append(reste)
+        for i, partie in enumerate(parties):
+            suite = f" ({i + 1}/{len(parties)})" if len(parties) > 1 else ""
+            envoyer(titre + suite, f"{lien}\n\n{partie}", lien)
+        etat["n"] += len(parties) - 1
         etat["attente"].remove(e)
         etat["n"] += 1
         permis -= 1
