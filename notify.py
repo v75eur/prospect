@@ -97,10 +97,19 @@ for date, source, titre, url in items:
 etat["attente"] = sorted(etat["attente"], reverse=True)[:1000]
 etat["vus"] = etat["vus"][-30000:]
 
+def joli(t):
+    for ancien, nouveau in (("[freelancer]", "💼 Freelancer ·"), ("[HN freelance]", "🧑‍💻 Hacker News ·"), ("[WWR]", "🌐 We Work Remotely ·"),
+                            ("[remoteok]", "🏠 Remote OK ·"), ("[jobicy]", "📌 Jobicy ·"), ("[primes]", "💰 Prime GitHub ·"), ("[GitHub prime]", "💰 Prime GitHub ·"),
+                            ("Langue du client :", "🗣️ Langue du client :"), ("\nEN FRANÇAIS\n", "\n━━━━━━━━━━\n🇫🇷 EN FRANÇAIS\n"),
+                            ("\nORIGINAL\n", "\n━━━━━━━━━━\n🌍 ORIGINAL\n"), ("\nhttps://", "\n🔗 https://")):
+        t = t.replace(ancien, nouveau)
+    return "🔗 " + t if t.startswith("https://") else t
+
 def envoyer(titre, message, lien=None):
-    d = {"topic": TOPIC, "title": titre, "message": message}
+    d = {"topic": TOPIC, "title": joli(titre), "message": joli(message).encode()[:4000].decode("utf-8", "ignore")}
     if lien:
         d["click"] = lien
+        d["actions"] = [{"action": "view", "label": "Voir l’offre", "url": lien}]
     urllib.request.urlopen(urllib.request.Request("https://ntfy.sh/", json.dumps(d).encode(), {"Content-Type": "application/json"}), timeout=30)
 
 # seulement les sources payees ; les messages et aides benevoles sont retires
