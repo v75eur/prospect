@@ -103,6 +103,10 @@ def envoyer(titre, message, lien=None):
         d["click"] = lien
     urllib.request.urlopen(urllib.request.Request("https://ntfy.sh/", json.dumps(d).encode(), {"Content-Type": "application/json"}), timeout=30)
 
+# seulement les sources payees ; les messages et aides benevoles sont retires
+PAYES = ("[freelancer]", "[HN freelance]", "[WWR]", "[remoteok]", "[jobicy]", "[primes]", "[GitHub prime]")
+etat["attente"] = [e for e in etat["attente"] if e[1].startswith(PAYES)]
+
 jour = maintenant.date().isoformat()
 if etat["jour"] != jour:
     etat["jour"], etat["n"] = jour, 0
